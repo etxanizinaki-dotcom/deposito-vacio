@@ -41,7 +41,7 @@ h1,h2{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;margi
     <p>Detroit, 1973. Eres Ane, economista recién salida de Sarriko, y conduces para el gigante del automóvil justo cuando el petróleo se dispara. Recorre la ciudad y averigua qué le está pasando a General Motors.</p>
   </div>
   <div>
-    <div class="row"><button id="go" class="hot" disabled>Cargando la ciudad…</button><button id="capBtn">Elegir misión</button><button id="cuadBtn">Cuaderno</button></div>
+    <div class="row"><button id="go" class="hot" disabled>Cargando la ciudad…</button><button id="capBtn">Elegir misión</button><button id="lecBtn">Lecturas</button><button id="cuadBtn">Cuaderno</button></div>
     <div id="caps" hidden></div>
     <small>Teclado: flechas o WASD para moverse, F para subir y bajar del coche, E para actuar, espacio para el freno de mano. En móvil aparecen los mandos en pantalla. Basado en la práctica del tema 7 de Historia Económica (EHU). Ane, los personajes y los diálogos son ficticios; los datos históricos, no.</small>
   </div>
@@ -79,7 +79,7 @@ h1,h2{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;margi
 <div id="hud" hidden>
   <div id="obj" class="pl"><b id="objT"></b><span id="objL"></span></div>
   <div id="info" class="pl"><span id="date"></span><strong id="money"></strong><span id="gas"></span><div id="stars"></div></div>
-  <div id="menu"><button id="mCuad">Cuaderno</button><button id="mPause">Pausa</button></div>
+  <div id="menu"><button id="mLec">Lecturas</button><button id="mCuad">Cuaderno</button><button id="mPause">Pausa</button></div>
   <canvas id="radar" width="336" height="336"></canvas>
   <div id="dash" class="pl"><div id="mph"></div><div id="tank"><i></i></div><small id="carI"></small></div>
   <div id="radio" class="pl" hidden role="status"></div>
@@ -106,6 +106,7 @@ h1,h2{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;margi
 .opts button.ok{background:#0c3a3d;color:#fff;opacity:1}.opts button.no{background:var(--pink);opacity:1}
 .fb{background:#fff4c4;border-radius:12px;padding:12px 14px;margin:12px 0}
 textarea,input[type=text],select{width:100%;border:2px solid #7fa3a4;border-radius:10px;padding:10px 12px;background:#fff;min-height:44px}
+summary{cursor:pointer;font-weight:800;min-height:32px;padding:4px 0}
 textarea{min-height:110px;resize:vertical}
 label{font-weight:600;display:block;margin:12px 0 4px}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
@@ -368,7 +369,7 @@ function panel(title,sub,html,mount){const r=run;paused=true;panels=1;const b=$(
   return new Promise(res=>{const close=v=>{if(r!=run)return;$('modal').hidden=true;panels=0;paused=!playing;res(v)};mount?mount(b,close):0;b.querySelectorAll('[data-close]').forEach(e=>e.onclick=()=>close(e.dataset.close))}).then(v=>r==run?v:never)}
 function bindAns(e){e.value=S.ans[e.dataset.a]||'';e.oninput=()=>{S.ans[e.dataset.a]=e.value;save()}}
 const more='<button class="hot" data-close="1">Seguir</button>';
-const open=(id,q)=>`<label for="a-${id}">${q}</label><textarea id="a-${id}" data-a="${id}" placeholder="Puedes escribirlo ahora o completarlo luego en el cuaderno"></textarea>`;
+const open=(id,q)=>`${doss(REF[id])}<label for="a-${id}">${q}</label><textarea id="a-${id}" data-a="${id}" placeholder="Puedes escribirlo ahora o completarlo luego en el cuaderno"></textarea>`;
 const OPEN={
  giro:['Ejercicio 3','Identifica y explica un punto de inflexión en la historia de General Motors. ¿Por qué lo consideras crucial?'],
  gm:['Ejercicio 5','¿Cómo afectó la crisis del petróleo de 1973 a las operaciones y la rentabilidad de GM? Analiza los factores concretos.'],
@@ -376,11 +377,22 @@ const OPEN={
  hoy:['Ejercicio 9','¿Cómo cambió la demanda de tipos de automóvil y cómo respondió GM? A partir de tu familia, ¿cuál es la situación actual?']};
 // Pregunta tipo test: 10 puntos a la primera, 5 a la segunda
 function quiz(id,title,q,opts,why,extra=''){const list=opts.map((t,i)=>({t,ok:!i})).sort(()=>Math.random()-.5);
-  return panel(title,'',`${extra}<h3>${q}</h3><div class="opts">${list.map((o,i)=>`<button data-i="${i}">${o.t}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>`,(b,close)=>{let n=0;b.querySelectorAll('.opts button').forEach(e=>e.onclick=()=>{const o=list[e.dataset.i];if(!o.ok){n++;e.className='no';e.disabled=true;b.querySelector('#fb').innerHTML='<div class="fb">No es eso. Vuelve a leer y prueba otra vez.</div>';return}
+  return panel(title,'',`${extra}<h3>${q}</h3><div class="opts">${list.map((o,i)=>`<button data-i="${i}">${o.t}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>${doss(REF[id])}`,(b,close)=>{let n=0;b.querySelectorAll('.opts button').forEach(e=>e.onclick=()=>{const o=list[e.dataset.i];if(!o.ok){n++;e.className='no';e.disabled=true;b.querySelector('#fb').innerHTML='<div class="fb">No es eso. Vuelve a leer y prueba otra vez.</div>';return}
     e.className='ok';b.querySelectorAll('.opts button').forEach(k=>k.disabled=true);const p=n==0?10:n==1?5:0;if(!(id in S.q)){S.q[id]=p;S.pts+=p;save()}
     b.querySelector('#fb').innerHTML=`<div class="fb"><b>Correcto${p?' (+'+p+' puntos)':''}.</b> ${why}</div><button class="hot">Seguir</button>`;const k=b.querySelector('#fb button');k.onclick=()=>close();k.focus()})})}
 const news=(h,sub,body)=>panel(h,sub,body+`<p class="src">Periódico ficticio con datos reales.</p>`+more);
 const NYT='<p class="src">Datos: New York Times, 1-2-1974 y 24-3-1974, según la práctica (ejercicios 4 y 8).</p>';
+
+/* ---------- Lecturas: dossieres redactados para el juego ---------- */
+const READ={
+gm:['General Motors antes de la crisis','Ejercicios 2 y 3',`<h3>Crecer comprando (1908–1920)</h3><p>William C. Durant funda GM en 1908 y reúne en dos años marcas como Buick, Oldsmobile y Cadillac. La expansión se paga con deuda y le cuesta el puesto. Vuelve en 1916 y sale de forma definitiva tras la guerra. Por el camino, Cadillac estrena el arranque eléctrico en 1911.</p><h3>La estrategia de Sloan (desde 1923)</h3><p>Alfred P. Sloan ordena la empresa. Cada marca apunta a un nivel de renta: Chevrolet en la base, Cadillac en la cima y Pontiac, Oldsmobile y Buick en medio. Cada año cambia el modelo, para que el cliente quiera uno mejor. Ford hacía lo contrario: un solo coche básico, el Modelo T, al precio más bajo posible. GM también sale al exterior con Vauxhall (1925) y Opel (1929).</p><h3>La cima y las primeras grietas</h3><p>Hay grandes huelgas en 1937 y en 1945-46. En la posguerra llegan el aire acondicionado y el motor V-8, y en 1954 GM alcanza el 54 % del mercado. En los años sesenta Ralph Nader denuncia la inseguridad de sus coches. Después vendrán el embargo, la competencia japonesa, la reestructuración de los años ochenta y noventa y la crisis de 2008.</p>`,'Elaborado a partir del ejercicio 2 de la práctica.'],
+crisis:['La crisis del petróleo','Contexto y conceptos',`<h3>Qué pasó</h3><p>En octubre de 1973 los países árabes productores recortan la producción y dejan de vender a Estados Unidos por su apoyo a Israel. El barril pasa de 2,90 a 11,65 dólares en enero de 1974. El embargo se levanta en marzo, pero los precios no vuelven atrás. En 1979 la revolución iraní provoca un segundo shock.</p><h3>Del barril al surtidor</h3><p>La gasolina sube menos que el crudo, de 0,39 a 0,53 dólares por galón. El precio final incluye también refino, transporte, venta e impuestos, y el Gobierno controlaba los precios.</p><h3>Elasticidad</h3><p>A corto plazo casi nadie puede cambiar de coche, de casa o de trabajo: la demanda de gasolina es inelástica. Si la oferta cae y el precio es libre, este sube mucho y el consumo baja poco. Con los años la gente se adapta y la demanda se vuelve más elástica.</p><h3>Precio máximo y colas</h3><p>Si un precio máximo queda por debajo del equilibrio, se demanda más de lo que se ofrece. Esa escasez se reparte de otro modo: esperando en la cola o por turnos, como el de matrículas pares e impares. El tiempo de espera también es un coste.</p><h3>Estanflación</h3><p>La energía cara eleva los costes y frena la producción. Suben a la vez los precios y el paro, y las políticas de demanda no pueden arreglar una cosa sin empeorar la otra.</p>`,'Datos: Federal Reserve History, History.com, Yale Energy History y Departamento de Estado de EE. UU.'],
+flint:['Las cuentas de GM en 1973','Ejercicios 4 y 5',`<div class="nums"><div><strong>−22 %</strong>de beneficio en el cuarto trimestre: de 667 a 517 millones</div><div><strong>+10,9 %</strong>en todo el año: 2.398 millones, un récord</div><div><strong>−39 %</strong>de coches previstos en EE. UU. para el primer trimestre de 1974</div></div><h3>Por qué importa el último trimestre</h3><p>El récord anual se debe a un gran primer semestre. El cuarto trimestre refleja ya la nueva situación: margen del 5,7 %, frente al 6,7 % del conjunto del año y el 7,1 % de 1972.</p><h3>Demanda</h3><p>Ante la escasez de combustible, unos compradores aplazan la decisión y otros eligen un coche más pequeño. Se acumulan existencias, sobre todo de modelos grandes, que recorren solo entre 8 y 12 millas por galón y cuestan 4.000 dólares o más.</p><h3>Costes</h3><p>Mano de obra y materiales se encarecen dentro y fuera del país. Las subidas de precio de los modelos de 1974 no bastan para compensarlo.</p><h3>Rigidez</h3><p>GM había volcado la inversión de 1974 en modelos grandes, aunque los pequeños ya ganaban terreno. Adaptar las fábricas lleva mucho más tiempo que cambiar de preferencias.</p><h3>Otros ganan</h3><p>Exxon mejora un 59,5 % y supera a GM con 2.440 millones de beneficio.</p>`,'Resumen propio de datos de J. M. Flint, «G.M. Profit Fell 22% in Fourth Quarter», New York Times, 1-2-1974. El artículo completo está en la práctica.'],
+bender:['GM ante el cambio de mercado','Ejercicios 8 y 9',`<h3>El golpe, en marzo de 1974</h3><p>Las ventas de coches caen un 35,7 % en lo que va de año. GM ha llegado a cerrar 15 de sus 22 plantas de montaje, ha despedido a 65.000 personas y ha suspendido a otras 57.000. El problema alcanza a 13.000 concesionarios y 45.000 proveedores.</p><h3>Por qué GM apostaba por lo grande</h3><p>Un Cadillac podía costar 3.000 dólares más que un Chevelle con solo unos 300 dólares más de mano de obra. Los beneficios alimentaban además las primas de los directivos. El modelo de Sloan funcionaba mientras el mercado cambiara despacio.</p><h3>Avisos que no se atendieron</h3><p>Hacia 1970 el directivo John DeLorean propuso reducir el tamaño de toda la gama, y un comité lo rechazó. Peter Drucker sostiene que GM renunció a competir con los pequeños importados también por miedo a problemas antimonopolio si crecía más. Ese hueco lo ocuparon Volkswagen, Toyota y Datsun.</p><h3>La respuesta</h3><p>GM reconvierte plantas para hacer más coches pequeños, como el Vega, investiga materiales más ligeros, prepara versiones pequeñas con acabados de lujo y crea una división de transporte público. Ha invertido unos 2.000 millones en el coche pequeño desde 1970. Su presidente admite que ese segmento será pronto el 65 % del mercado, pero Ford va por delante.</p>`,'Resumen propio de datos de M. Bender, «The Energy Trauma at General Motors», New York Times, 24-3-1974. El artículo completo está en la práctica.']};
+const REF={sloan:'gm',barril:'crisis',elas:'crisis',cola:'crisis',mio:'bender',giro:'gm',gm:'flint',hoy:'bender',graf:'crisis',pruebas:'flint'};
+const doss=k=>READ[k]?`<details class="card"><summary>Consultar la lectura: ${READ[k][0]}</summary>${READ[k][2]}<p class="src">${READ[k][3]}</p></details>`:'';
+const read=k=>panel(READ[k][0],'Lectura. '+READ[k][1],READ[k][2]+`<p class="src">${READ[k][3]}</p><p>Podrás volver a consultarla en cada pregunta y con el botón Lecturas.</p>`+more);
+const library=()=>panel('Lecturas','Toda la información para responder',Object.keys(READ).map(doss).join('')+`<details class="card"><summary>Figura 1: cuota de GM, Ford y Chrysler</summary>${svgChart()}<p class="src">Valores leídos a ojo de la figura 1 (Goolsbee y Krueger, 2015).</p></details><p></p><button class="hot" data-close="1">Cerrar</button>`);
 
 /* ---------- Objetivos ---------- */
 function goal(label,o){const r=run;$('objL').textContent=label;return new Promise(res=>{objective={label,r:8,...o,res:v=>{objective=null;$('objL').textContent='';res(v)}}}).then(v=>r==run?v:never)}
@@ -409,6 +421,7 @@ async()=>{ // 1. Septiembre de 1973
   await ride('Sube a la berlina burdeos',car);radio('Radio Motor','Año de récord para la industria: nadie quiere quedarse sin su ocho cilindros. La gasolina sigue a 39 centavos el galón.');
   await go('Lleva la berlina a Marge Motors',front(5,4));
   await say('Marge','¡Qué preciosidad! Cuanto más grande, más extras; cuantos más extras, más margen. Así funciona esta casa desde los tiempos de Sloan.');
+  await read('gm');
   await quiz('sloan','La escalera de Sloan','¿En qué consistía la estrategia que Alfred P. Sloan implantó en GM desde los años veinte?',['Una marca para cada nivel de renta, con cambio anual de modelo','Un único modelo muy básico, con rebajas anuales de precio','Una marca de lujo para cada país, con ventas solo por encargo','Un catálogo de coches pequeños, con bajo consumo como lema'],'Frente al Modelo T de Ford, barato y uniforme, GM segmentó el mercado: Chevrolet en la base, Cadillac arriba y tres marcas en medio. El cliente «subía» de coche y el margen crecía con el tamaño. Esa receta la hizo muy rentable y también muy dependiente del coche grande.');
   await say('Marge','Ahora entrégasela a un cliente de las afueras. Barrio nuevo, dos garajes, ni un autobús. Sin coche allí no se compra ni el pan.');
   await go('Entrega el coche en las afueras',{x:3*B+50,z:6*B+24});
@@ -422,6 +435,7 @@ async()=>{ // 2. Octubre de 1973
   const f=fueled;await goal('Reposta antes de seguir: para junto a los surtidores y pulsa E',{x:STN[4].x,z:STN[4].z,check:()=>fueled>f,skip(){car.fuel+=10;fueled++;S.money-=4.2}});
   radio('Radio Motor','El Gobierno pide bajar el termostato y conducir menos. En varios barrios ya se ven colas para llenar el depósito.');
   await go('Llega a la terminal de crudo',front(5,0));
+  await read('crisis');
   await quiz('barril','De 2,90 a 11,65 dólares','El barril casi se multiplicó por cuatro, pero la gasolina subió un 36 %, de 0,39 a 0,53 dólares. ¿Por qué tanta diferencia?',['El crudo es solo una parte del precio final, que además estaba controlado','El crudo dejó de usarse para gasolina, que además se importaba refinada','La demanda de gasolina cayó a cero, y además sobraban existencias','La gasolina se vendía a pérdidas, y además la pagaba el Gobierno'],'El surtidor también paga refino, transporte, venta e impuestos, y el Gobierno limitaba los precios. Cuando el precio no puede subir lo suficiente, el ajuste llega por otro lado: escasez y colas.',`<div class="bar"><span>Barril, antes</span><i style="width:25%"></i><span>2,90 $</span></div><div class="bar"><span>Barril, enero 1974</span><i class="r" style="width:100%"></i><span>11,65 $</span></div><div class="bar"><span>Galón, antes</span><i style="width:25%"></i><span>0,39 $</span></div><div class="bar"><span>Galón, después</span><i class="r" style="width:34%"></i><span>0,53 $</span></div><p class="src">Las dos parejas parten de la misma longitud para comparar cuánto crece cada precio. Fuentes: Federal Reserve History e History.com.</p>`);
   await go('Vuelve a la sede con las cifras',HQ);
   await say('Dolores','La gente no puede cambiar de coche ni mudarse más cerca del trabajo de un día para otro. A corto plazo, la demanda de gasolina es muy rígida. A largo plazo, ya veremos.');
@@ -442,6 +456,7 @@ async()=>{ // 3. Enero de 1974
 async()=>{ // 4. Febrero de 1974
   start(HQ.x+8,HQ.z+4,Math.PI);
   await news('GM gana un 22 % menos','Motor City Courier, 1 de febrero de 1974',`<div class="nums"><div><strong>517 M$</strong>de beneficio en el cuarto trimestre de 1973; un año antes, 667 M$</div><div><strong>2.398 M$</strong>en todo 1973, un récord y un 10,9 % más</div><div><strong>6,7 %</strong>de margen sobre ventas, frente al 7,1 % de 1972</div></div>`+NYT);
+  await read('flint');
   await say('Dolores','Año récord y final desastroso. ¿Qué cifra anuncia lo que viene? Quiero cinco pruebas repartidas por la ciudad. Elige coche de la flota.');
   const t=await panel('Elige coche','Tienes seis galones para empezar','<div class="opts">'+['big','mid','small'].map(k=>`<button data-close="${k}"><b>${CARS[k].n}</b>, ${CARS[k].lb}. ${CARS[k].mpg} millas por galón: ${6*CARS[k].mpg} millas de autonomía</button>`).join('')+'</div><p class="src">El consumo de los coches grandes sale de la práctica (8–12 millas por galón). El del pequeño es un valor de juego.</p>');
   const car=given(t,HQ.x-6,HQ.z-4,Math.PI/2,{fuel:6});await ride('Sube al coche que has elegido',car);
@@ -455,7 +470,7 @@ async()=>{ // 4. Febrero de 1974
   await go('Prueba 4 de 5: la terminal de crudo',front(5,0),{r:11});
   await say('Dolores','Por radio me llega la lista de beneficios de 1973: Exxon, 2.440 millones, un 59,5 % más. Ha adelantado a GM. El mismo shock crea ganadores y perdedores.');
   await go('Prueba 5 de 5: vuelve a la sede',HQ);
-  await panel('Tablero de pruebas','Clasifica cada factor: demanda, costes o rigidez de la oferta','<div id="ev"></div><div id="evf" aria-live="polite"></div>',(b,close)=>{
+  await panel('Tablero de pruebas','Clasifica cada factor: demanda, costes o rigidez de la oferta',doss('flint')+'<div id="ev"></div><div id="evf" aria-live="polite"></div>',(b,close)=>{
     const K=['Demanda','Costes','Rigidez'],E=[['Los compradores dudan por la escasez de gasolina',0],['La mano de obra y los materiales se encarecen en todo el mundo',1],['Reconvertir una planta tarda más que cambiar de gustos',2],['Parte de los clientes prefiere coches más pequeños',0],['Los precios de 1974 solo cubren una parte de las subidas',1],['La inversión para 1974 se destinó sobre todo a modelos grandes',2]];let left=E.length,bad=0;
     b.querySelector('#ev').innerHTML=E.map((e,i)=>`<div class="card"><b>${e[0]}</b><div class="row">${K.map((k,j)=>`<button class="soft" data-e="${i}" data-k="${j}">${k}</button>`).join('')}</div></div>`).join('');
     b.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>{const e=E[x.dataset.e];if(+x.dataset.k!=e[1]){bad++;x.disabled=true;return}x.className='';x.parentNode.querySelectorAll('button').forEach(k=>k.disabled=true);x.style.opacity=1;
@@ -468,6 +483,7 @@ async()=>{ // 5. Marzo de 1974
   await ride('Sube al subcompacto amarillo',car);await go('Pregunta a Marge qué piden los clientes',front(5,4),{r:11});
   await say('Marge','Que el embargo haya acabado da igual: el susto se queda. Dicen que los pequeños serán pronto el 65 % del mercado. Dame pequeños que vender.');
   await go('Lleva la respuesta a la sede',HQ);
+  await read('bender');
   await panel('Tu turno en la planta 14','Decide cuánta capacidad pasa a fabricar coches pequeños. Lo que conviertas estará listo en la ronda siguiente','<div id="sim"></div>',(b,close)=>{
     const D=[40,50,65];let s=25,r=0,log=[],early=false,sum=0;const E=b.querySelector('#sim');
     const bars=(cap,d)=>`<div class="bar"><span>Demanda de pequeños</span><i class="r" style="width:${d}%"></i><span>${d} %</span></div><div class="bar"><span>Tu capacidad</span><i style="width:${cap}%"></i><span>${cap} %</span></div>`;
@@ -526,11 +542,11 @@ async function play(n){run++;const r=run;objective=null;talkRes=null;$('talk').h
   $('objT').textContent='Paseo libre';$('objL').textContent='Busca los barriles que te falten';}
 const caps=()=>$('caps').innerHTML=ERA.map((e,i)=>`<button data-n="${i}"><b>${i+1}. ${e.n}</b>${e.d}</button>`).join('');
 function toTitle(){run++;playing=false;paused=true;objective=null;$('hud').hidden=true;$('talk').hidden=true;$('modal').hidden=true;panels=0;$('title').hidden=false;$('go').textContent=S.max?'Continuar: '+ERA[S.ch].n:'Empezar';if(P.car)leave()}
-const pause=()=>{if(!playing||panels||talkRes)return;panel('Pausa','',`<div class="row"><button class="hot" data-close="1">Volver al juego</button>${objective?'<button class="soft" data-close="s">Saltar este trayecto</button>':''}<button class="soft" data-close="r">Reiniciar misión</button><button class="soft" data-close="m">${mus?'Quitar':'Poner'} música</button><button class="soft" data-close="t">Menú principal</button></div><h3>Mandos</h3><p>Flechas o WASD: moverse. F: subir o bajar del coche. E: repostar o pedir ayuda. Espacio: freno de mano. C: cuaderno. Escape: pausa.</p><p>El tamaño de la ciudad está comprimido: cada 20 metros cuentan como una milla de gasolina.</p>`).then(v=>{if(v=='s'&&objective)objective.skip?.();if(v=='r')play(S.ch);if(v=='m')mus=!mus;if(v=='t')toTitle()})};
+const pause=()=>{if(!playing||panels||talkRes)return;panel('Pausa','',`<div class="row"><button class="hot" data-close="1">Volver al juego</button>${objective?'<button class="soft" data-close="s">Saltar este trayecto</button>':''}<button class="soft" data-close="r">Reiniciar misión</button><button class="soft" data-close="m">${mus?'Quitar':'Poner'} música</button><button class="soft" data-close="t">Menú principal</button></div><h3>Mandos</h3><p>Flechas o WASD: moverse. F: subir o bajar del coche. E: repostar o pedir ayuda. Espacio: freno de mano. C: cuaderno. L: lecturas. Escape: pausa.</p><p>El tamaño de la ciudad está comprimido: cada 20 metros cuentan como una milla de gasolina.</p>`).then(v=>{if(v=='s'&&objective)objective.skip?.();if(v=='r')play(S.ch);if(v=='m')mus=!mus;if(v=='t')toTitle()})};
 $('go').onclick=()=>{audio();play(S.ch)};
 $('capBtn').onclick=()=>{caps();$('caps').hidden=!$('caps').hidden};
 $('caps').onclick=e=>{const b=e.target.closest('button');if(b){audio();play(+b.dataset.n)}};
-$('cuadBtn').onclick=()=>notebook();$('mCuad').onclick=()=>{if(!panels&&!talkRes)notebook()};$('mPause').onclick=pause;
+$('cuadBtn').onclick=()=>notebook();$('lecBtn').onclick=()=>library();$('mLec').onclick=()=>{if(!panels&&!talkRes)library()};$('mCuad').onclick=()=>{if(!panels&&!talkRes)notebook()};$('mPause').onclick=pause;
 
 /* ---------- Mandos ---------- */
 const key={},pad={x:0,y:0,s:0};
@@ -538,7 +554,7 @@ const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',Arr
 addEventListener('keydown',e=>{if(/TEXTAREA|INPUT|SELECT/.test(e.target.tagName))return;if(!playing)return;
   if(talkRes){if((e.code=='KeyE'||e.code=='KeyF')&&!e.repeat)talkRes();return}
   if(panels)return;if(KM[e.code]){key[KM[e.code]]=1;e.preventDefault()}if(e.repeat)return;
-  if(e.code=='KeyF')useCar();if(e.code=='KeyE')act();if(e.code=='KeyC')notebook();if(e.code=='Escape'||e.code=='KeyP')pause()});
+  if(e.code=='KeyF')useCar();if(e.code=='KeyE')act();if(e.code=='KeyC')notebook();if(e.code=='KeyL')library();if(e.code=='Escape'||e.code=='KeyP')pause()});
 addEventListener('keyup',e=>{if(KM[e.code])key[KM[e.code]]=0});addEventListener('blur',()=>{for(const k in key)key[k]=0});
 $('view').onpointerdown=()=>document.activeElement?.blur();
 const near=()=>{let b=null,m=4.2;for(const c of cars)if(c.kind=='parked'){const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<m){m=d;b=c}}return b};
