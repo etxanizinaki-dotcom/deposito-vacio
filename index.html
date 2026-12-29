@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Depósito vacío: Detroit 1973</title>
+<meta name="claude:search" content="Videojuego educativo en 3D sobre la crisis del petróleo de 1973 y General Motors. Se conduce por un Detroit de mundo abierto, se cumplen siete misiones, se hace cola para repostar y se responden preguntas de historia económica. Ciudad low poly al atardecer, radar, cuaderno de respuestas. Serious game, simulador de conducción, práctica de Economía.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Shrikhand&display=swap" rel="stylesheet">
+<style>
+:root{--oil:#0c3a3d;--oil2:#14545a;--coral:#ff6b4f;--sun:#ffd23e;--pink:#ffd9d0;--ink:#0b2527}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:#f08a6c;color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden;touch-action:manipulation}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:10px;padding:10px 18px;font-weight:800;background:var(--oil);color:#fff}
+button:hover{background:var(--oil2)}button:disabled{opacity:.45;cursor:default}
+button.hot{background:var(--coral);color:#2a0b04}button.hot:hover{background:#ff8168}
+button.soft{background:#e4efee;color:var(--ink)}button.soft:hover{background:#d2e4e3}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,4vw,48px);color:#fff;overflow:auto;background:linear-gradient(90deg,rgba(12,58,61,.82),rgba(12,58,61,.25) 62%,transparent)}
+#title h1{font-size:clamp(44px,9vw,104px);max-width:7em;text-shadow:0 4px 0 rgba(12,40,42,.55)}
+#title p{max-width:34em;margin:14px 0 0;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;max-width:900px;margin-top:14px}
+#caps button{text-align:left;background:rgba(12,58,61,.9);font-weight:600}
+#caps b{display:block}
+#title small{display:block;margin-top:18px;max-width:60em;font-size:13px;line-height:1.45}
+</style>
+<canvas id="view" aria-label="Ciudad en 3D"></canvas>
+<section id="title">
+  <div>
+    <h1>Depósito vacío</h1>
+    <p>Detroit, 1973. Eres Ane, economista recién salida de Sarriko, y conduces para el gigante del automóvil justo cuando el petróleo se dispara. Recorre la ciudad y averigua qué le está pasando a General Motors.</p>
+  </div>
+  <div>
+    <div class="row"><button id="go" class="hot" disabled>Cargando la ciudad…</button><button id="capBtn">Elegir misión</button><button id="cuadBtn">Cuaderno</button></div>
+    <div id="caps" hidden></div>
+    <small>Teclado: flechas o WASD para moverse, F para subir y bajar del coche, E para actuar, espacio para el freno de mano. En móvil aparecen los mandos en pantalla. Basado en la práctica del tema 7 de Historia Económica (EHU). Ane, los personajes y los diálogos son ficticios; los datos históricos, no.</small>
+  </div>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff}
+#hud>*{position:absolute}
+.pl{background:rgba(12,58,61,.88);border-radius:14px;padding:10px 14px}
+#obj{left:14px;top:14px;max-width:min(330px,52vw)}
+#obj b{display:block;font-size:13px;color:var(--sun)}#obj span{font-weight:600;line-height:1.3;display:block}
+#info{right:14px;top:14px;text-align:right;font-weight:600}
+#info strong{display:block;font-size:22px;font-weight:800;line-height:1.2}
+#stars{color:var(--sun);font-size:15px;height:1.4em}
+#radar{left:14px;bottom:14px;width:168px;height:168px;border-radius:50%;border:5px solid var(--oil);background:var(--oil)}
+#dash{right:14px;bottom:14px;width:210px}
+#mph{font-size:40px;font-weight:800;line-height:1}#mph i{font-style:normal;font-size:15px;font-weight:600}
+#tank{height:14px;border-radius:7px;background:#08282a;overflow:hidden;margin:6px 0 4px}#tank i{display:block;height:100%;background:var(--sun)}
+#dash small{font-size:13px;display:block;line-height:1.35}
+#hint{left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:var(--ink);font-weight:800;border-radius:10px;padding:8px 14px;text-align:center;max-width:44vw}
+#radio{left:50%;top:14px;transform:translateX(-50%);width:min(400px,36vw);font-size:14px;line-height:1.4;background:var(--pink);color:var(--ink)}
+#radio b{display:block}
+#big{left:0;right:0;top:36%;text-align:center;font:clamp(36px,8vw,80px)/1 Shrikhand,Georgia,serif;text-shadow:0 4px 0 var(--oil)}
+#big span{display:block;font:800 18px/1.4 Figtree,sans-serif;text-shadow:0 1px 4px #000}
+#menu{right:14px;top:138px;display:flex;gap:6px;pointer-events:auto}
+#menu button{padding:6px 12px;font-size:14px;background:rgba(12,58,61,.88)}
+#touch{inset:0}
+#touch>*{position:absolute;pointer-events:auto;touch-action:none}
+#stick{left:22px;bottom:150px;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid #fff}
+#stick i{position:absolute;left:36px;top:36px;width:54px;height:54px;border-radius:50%;background:#fff}
+#touch button{width:68px;height:60px;padding:0;background:rgba(12,58,61,.9)}
+#tF{right:18px;bottom:236px}#tE{right:94px;bottom:236px}#tS{right:18px;bottom:168px}
+@media(max-width:760px){#radio{top:auto;bottom:150px;width:min(300px,56vw);left:62%}#radar{width:118px;height:118px}#dash{width:172px;padding:8px 10px}#mph{font-size:30px}#hint{bottom:auto;top:30%;max-width:80vw}#info strong{font-size:18px}.t #radio{bottom:auto;top:178px;left:50%;width:84vw}}
+</style>
+<div id="hud" hidden>
+  <div id="obj" class="pl"><b id="objT"></b><span id="objL"></span></div>
+  <div id="info" class="pl"><span id="date"></span><strong id="money"></strong><span id="gas"></span><div id="stars"></div></div>
+  <div id="menu"><button id="mCuad">Cuaderno</button><button id="mPause">Pausa</button></div>
+  <canvas id="radar" width="336" height="336"></canvas>
+  <div id="dash" class="pl"><div id="mph"></div><div id="tank"><i></i></div><small id="carI"></small></div>
+  <div id="radio" class="pl" hidden role="status"></div>
+  <div id="hint" hidden></div>
+  <div id="big" hidden role="status"></div>
+  <div id="touch" hidden><div id="stick"><i></i></div><button id="tF">Coche</button><button id="tE">Acción</button><button id="tS">Freno</button></div>
+</div>
+
+<style>
+#talk{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(760px,calc(100% - 28px));background:#fff;border-radius:16px;padding:16px;display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;box-shadow:0 8px 0 var(--oil)}
+#talk svg{width:84px;height:96px;border-radius:12px}
+#talk b{color:#b8321a}#talk p{margin:2px 0 10px;font-size:17px}
+#talk div:last-child{text-align:left}
+#modal{position:fixed;inset:0;background:rgba(9,40,43,.72);display:grid;place-items:center;padding:14px}
+#box{background:#fff;border-radius:18px;width:min(880px,100%);max-height:100%;overflow:auto}
+#box header{background:var(--coral);color:#2a0b04;padding:18px clamp(16px,3vw,30px)}
+#box header h2{font-size:clamp(26px,4.6vw,42px)}
+#box header p{margin:6px 0 0;font-weight:600}
+#box main{padding:18px clamp(16px,3vw,30px) 24px}
+#box p{max-width:68ch;margin:0 0 12px}#box h3{margin:18px 0 6px;font-size:19px;line-height:1.25}
+.opts{display:grid;gap:8px;margin:12px 0}
+.opts button{text-align:left;font-weight:600;background:#e4efee;color:var(--ink)}
+.opts button:hover:not(:disabled){background:#d2e4e3}
+.opts button.ok{background:#0c3a3d;color:#fff;opacity:1}.opts button.no{background:var(--pink);opacity:1}
+.fb{background:#fff4c4;border-radius:12px;padding:12px 14px;margin:12px 0}
+textarea,input[type=text],select{width:100%;border:2px solid #7fa3a4;border-radius:10px;padding:10px 12px;background:#fff;min-height:44px}
+textarea{min-height:110px;resize:vertical}
+label{font-weight:600;display:block;margin:12px 0 4px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+.nums div{background:var(--pink);border-radius:12px;padding:12px}.nums strong{display:block;font-size:26px;line-height:1.1}
+.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.2em;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.bar i{display:block;height:20px;border-radius:5px;background:var(--oil)}.bar i.r{background:var(--coral)}
+.card{background:#eef5f4;border-radius:12px;padding:12px 14px;margin:8px 0}
+.card .row{margin-top:8px}.card .row button{padding:6px 12px;font-size:15px}
+.src{font-size:13px;color:#3d5a5c}
+svg text{font:600 13px Figtree,sans-serif;fill:var(--ink)}
+input[type=range]{width:100%;height:44px;accent-color:#d94a2e}
+@media(max-width:520px){.nums strong{font-size:20px}#talk{grid-template-columns:58px minmax(0,1fr);gap:10px;padding:12px}#talk svg{width:58px;height:66px}#talk p{font-size:16px}}
+</style>
+<div id="talk" hidden><div id="face"></div><div><b id="who"></b><p id="what"></p><button id="next">Seguir</button></div></div>
+<div id="modal" hidden><div id="box" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), T=window.THREE;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=(a,b)=>a+Math.random()*(b-a);
+const eur=(n,d=2)=>n.toFixed(d).replace('.',',');
+
+/* ---------- Partida guardada ---------- */
+const KEY='deposito-vacio-1';
+let S={ch:0,max:0,money:60,pts:0,q:{},ans:{},bar:[],fam:{},name:''};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+
+/* ---------- Época de cada misión ---------- */
+// small: proporción de coches pequeños en el tráfico (valor de juego)
+const ERA=[
+ {n:'Cuanto más grande, mejor',d:'Septiembre de 1973',gas:.39,sky:['#4f86a8','#ffb38a'],small:.12,tr:24},
+ {n:'El embargo',d:'Octubre de 1973',gas:.42,sky:['#5b6f9c','#ff8f6b'],small:.18,tr:22},
+ {n:'La cola',d:'Enero de 1974',gas:.53,sky:['#8fa9b5','#dfe6e6'],small:.3,tr:14,snow:1,lim:1},
+ {n:'Cinco pruebas',d:'Febrero de 1974',gas:.53,sky:['#7d95ad','#f4d3c4'],small:.4,tr:14,snow:1,lim:1},
+ {n:'La planta 14',d:'Marzo de 1974',gas:.55,sky:['#5a93a6','#ffc9a0'],small:.5,tr:17,lim:1},
+ {n:'Segundo golpe',d:'Verano de 1979',gas:1.05,sky:['#a8577a','#ffa04f'],small:.65,tr:14,lim:1},
+ {n:'Informe final',d:'Hoy',gas:0,sky:['#4f86a8','#ffb38a'],small:.7,tr:20,lim:1}];
+
+/* ---------- Constructor de geometría ---------- */
+const col=new Map(), C=h=>{if(!col.has(h))col.set(h,new T.Color(h));return col.get(h)};
+class Mesher{
+  constructor(){this.p=[];this.n=[];this.c=[];this.u=[]}
+  tri(a,b,c,k,ua,ub,uc){const e=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],f=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+    let n=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]];const l=Math.hypot(...n)||1;n=n.map(v=>v/l);
+    this.p.push(...a,...b,...c);this.n.push(...n,...n,...n);for(let i=0;i<3;i++)this.c.push(k.r,k.g,k.b);this.u.push(...(ua||[0,0]),...(ub||[0,0]),...(uc||[0,0]))}
+  quad(a,b,c,d,k,w,h){const U=w?[[0,0],[w,0],[w,h],[0,h]]:[];this.tri(a,b,c,k,U[0],U[1],U[2]);this.tri(a,c,d,k,U[0],U[2],U[3])}
+  // y es la base; tw/td recortan el techo; oz lo desplaza
+  box(x,y,z,w,h,d,hex,o={}){const k=C(hex),tk=o.top?C(o.top):k,tw=o.tw??w,td=o.td??d,oz=o.oz||0,s=Math.sin(o.ry||0),c=Math.cos(o.ry||0);
+    const P=(px,py,pz)=>[x+px*c+pz*s,y+py,z-px*s+pz*c];
+    const b=[P(-w/2,0,-d/2),P(w/2,0,-d/2),P(w/2,0,d/2),P(-w/2,0,d/2)],t=[P(-tw/2,h,-td/2+oz),P(tw/2,h,-td/2+oz),P(tw/2,h,td/2+oz),P(-tw/2,h,td/2+oz)];
+    const uw=Math.max(1,Math.round(w/4))/4,ud=Math.max(1,Math.round(d/4))/4,uh=Math.max(1,Math.round(h/4))/4;
+    this.quad(b[3],b[2],t[2],t[3],k,uw,uh);this.quad(b[1],b[0],t[0],t[1],k,uw,uh);this.quad(b[2],b[1],t[1],t[2],k,ud,uh);this.quad(b[0],b[3],t[3],t[0],k,ud,uh);this.quad(t[3],t[2],t[1],t[0],tk)}
+  cyl(x,y,z,r,r2,h,hex,seg=10,axis='y'){const k=C(hex),A=(a,R,yy)=>axis=='y'?[x+Math.sin(a)*R,y+yy,z+Math.cos(a)*R]:[x+yy,y+Math.sin(a)*R,z+Math.cos(a)*R],f=axis=='y';
+    const top=f?[x,y+h,z]:[x+h,y,z],bot=f?[x,y,z]:[x,y,z];
+    for(let i=0;i<seg;i++){const a=i/seg*6.2832,b=(i+1)/seg*6.2832;
+      f?this.quad(A(a,r,0),A(b,r,0),A(b,r2,h),A(a,r2,h),k):this.quad(A(b,r,0),A(a,r,0),A(a,r2,h),A(b,r2,h),k);
+      f?this.tri(A(a,r2,h),A(b,r2,h),top,k):(this.tri(A(b,r2,h),A(a,r2,h),top,k),this.tri(A(a,r,0),A(b,r,0),bot,k))}}
+  blob(x,y,z,r,hex){const g=new T.IcosahedronGeometry(r,1),q=g.attributes.position.array,k=C(hex);
+    for(let i=0;i<q.length;i+=9)this.tri([x+q[i],y+q[i+1],z+q[i+2]],[x+q[i+3],y+q[i+4],z+q[i+5]],[x+q[i+6],y+q[i+7],z+q[i+8]],k)}
+  geo(){const g=new T.BufferGeometry(),F=(a,s)=>new T.Float32BufferAttribute(a,s);g.setAttribute('position',F(this.p,3));g.setAttribute('normal',F(this.n,3));g.setAttribute('color',F(this.c,3));g.setAttribute('uv',F(this.u,2));return g}
+}
+
+/* ---------- Coches (mpg de los pequeños: valores de juego) ---------- */
+const CARS={
+ big:{n:'Berlina grande',lb:'5.500 libras',mpg:10,tank:22,max:36,acc:9,turn:1.55},
+ mid:{n:'Berlina intermedia',lb:'4.500 libras',mpg:14,tank:18,max:35,acc:9.5,turn:1.7},
+ small:{n:'Subcompacto nacional',lb:'2.800 libras',mpg:22,tank:11,max:33,acc:9,turn:2},
+ imp:{n:'Utilitario importado',lb:'unas 2.000 libras',mpg:28,tank:11,max:32,acc:9,turn:2.1},
+ police:{n:'Patrulla',lb:'',mpg:12,tank:99,max:37,acc:13,turn:2}};
+const PAINT={big:['#7a1f2b','#d9b65c','#2f5d50','#e9e2cf','#3b4a78','#6b4a2f'],mid:['#c65a2e','#4d7f8f','#e0d3a8','#8c2f39'],small:['#ffb52e','#e2532f','#4aa3a0','#f4f0e2'],imp:['#f4f0e2','#e8483b','#7cc1c9','#f0c93a'],police:['#f5f5f5']};
+const geoC={}, matV=T&&new T.MeshLambertMaterial({vertexColors:true});
+function carGeo(t,p){const id=t+p;if(geoC[id])return geoC[id];const m=new Mesher(),glass='#1d3740',chr='#dfe3e2';
+  const L={big:5.9,mid:5.3,small:4.3,imp:3.9,police:5.4}[t],W={big:2.05,mid:1.95,small:1.7,imp:1.58,police:1.95}[t],wag=t=='small'||t=='imp';
+  m.box(0,.34,0,W,.42,L,p);                                   // caja
+  m.box(0,.76,0,W,.2,L*.985,p,{tw:W*.9,td:L*.95});            // hombro
+  const cl=L*(wag?.56:.46),oz=wag?-L*.1:-L*.05;               // habitáculo
+  m.box(0,.94,oz,W*.88,.5,cl,glass,{tw:W*.72,td:cl*(wag?.74:.62),oz:-L*.01});
+  m.box(0,1.43,oz-L*.01,W*.74,.07,cl*(wag?.76:.64),t=='big'?'#e9e2cf':t=='police'?'#f5f5f5':p);
+  for(const s of[-1,1]){m.box(s*W*.4,.94,oz,.06,.46,.1,p,{});m.box(s*(W/2+.01),.6,0,.03,.07,L*.8,chr)}
+  if(t=='police'){for(const s of[-1,1])m.box(s*(W/2+.012),.42,0,.03,.4,L*.36,'#1f3d66');m.box(-.35,1.5,oz,.6,.16,.3,'#e8302b');m.box(.35,1.5,oz,.6,.16,.3,'#2f6de0')}
+  m.box(0,.36,L/2+.06,W*1.01,.2,.16,chr);m.box(0,.36,-L/2-.06,W*1.01,.2,.16,chr);
+  m.box(0,.58,L/2+.01,W*.5,.24,.06,t=='big'?chr:'#30393a');
+  for(const s of[-1,1]){m.box(s*W*.37,.6,L/2+.02,W*.2,.2,.07,'#fff6cf');m.box(s*W*.34,.6,-L/2-.02,W*.26,.16,.06,'#c3171c')}
+  if(t=='big'){m.box(0,.96,L*.33,.08,.06,L*.28,chr);for(const s of[-1,1])m.box(s*W*.42,.94,-L*.36,.1,.14,L*.24,p,{td:L*.1,oz:-L*.07})}
+  const wz=L*.31;for(const s of[-1,1])for(const z of[-wz,wz]){m.cyl(s>0?W/2-.2:-W/2-.02,.34,z,.35,.35,.22,'#15191a',12,'x');m.cyl(s>0?W/2+.01:-W/2-.03,.34,z,.17,.17,.03,chr,8,'x')}
+  return geoC[id]=m.geo()}
+
+/* ---------- Mundo ---------- */
+const N=7,B=100,W=N*B, MAP=['SSSSSSS','FGSSKSS','FDCCCGA','PCCHCCA','FGCCCDU','PFCLCGA','TTGRRAA']; // norte arriba, oeste a la izquierda
+const blk=(i,j)=>MAP[N-1-j]?.[N-1-i];
+const front=(i,j)=>({x:i*B+50,z:j*B+24});
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647, pick=a=>a[Math.floor(R()*a.length)];
+const obs={}; // obstáculos por manzana
+const wall=(x,z,w,d,h=9,min=0)=>{const k=Math.floor(x/B)+','+Math.floor(z/B);(obs[k]=obs[k]||[]).push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,h,min})};
+const STN=[[5,5],[1,4],[5,2],[1,1],[4,0]].map(([i,j],k)=>({k,i,j,...front(i,j),n:['Gasolinera Eight Mile','Gasolinera Grand Blvd.','Gasolinera Rouge','Gasolinera Jefferson','Gasolinera del puerto'][k]}));
+let scene,cam,ren,sun,hemi,sky,snow,beam,mapCv,lots=[],signs=[],water;
+
+function signTex(cv,lines,bg,fg){const g=cv.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,cv.width,cv.height);g.strokeStyle=fg;g.lineWidth=8;g.strokeRect(10,10,cv.width-20,cv.height-20);g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';
+  lines.forEach((l,n)=>{let s=lines.length>1?70:84;do{g.font='800 '+s+'px Figtree,Arial,sans-serif';s-=4}while(g.measureText(l).width>cv.width-50);g.fillText(l,cv.width/2,cv.height*(n+.5)/lines.length+(lines.length>1?(n?-8:10):4))})}
+function sign(x,y,z,w,h,lines,bg='#fff',fg='#0c3a3d'){const cv=document.createElement('canvas');cv.width=512;cv.height=Math.round(512*h/w);signTex(cv,lines,bg,fg);const t=new T.CanvasTexture(cv);
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t}));m.position.set(x,y,z);m.rotation.y=Math.PI;scene.add(m);return{cv,t,m}}
+
+function buildWorld(){
+  const G=new Mesher(),H=new Mesher(); // liso, con ventanas
+  const tree=(x,z,s=1)=>{G.cyl(x,0,z,.22*s,.16*s,2.4*s,'#5a3a2c',6);const c=pick(['#c8602c','#d98a2f','#8d8f3a','#b3452b','#6f8440']);G.blob(x,3.6*s,z,1.9*s,c);G.blob(x+.9*s,3*s,z+.5*s,1.3*s,c)};
+  const lamp=(x,z,s)=>{G.cyl(x,0,z,.1,.08,6,'#38484a',6);G.box(x+s*.9,5.9,z,2,.12,.2,'#38484a');G.box(x+s*1.7,5.76,z,.6,.14,.3,'#ffe9a8')};
+  G.box(W/2,-.5,W/2+30,W+400,.5,W+76,'#54585a');
+  // calzada: líneas
+  for(let i=0;i<=N;i++)for(let j=0;j<N;j++)for(let k=0;k<9;k++){const q=j*B+15+k*9;G.box(i*B,0,q,.18,.02,4,'#f2c84b');G.box(q,0,i*B,4,.02,.18,'#f2c84b')}
+  for(let i=0;i<=N;i++)for(let j=0;j<=N;j++)for(let k=-4;k<=4;k++)if(k){if(j<N)G.box(i*B+k*2,0,j*B+11.5,1,.02,2.4,'#dcdcd4');if(i<N)G.box(i*B+11.5,0,j*B+k*2,2.4,.02,1,'#dcdcd4')}
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const t=blk(i,j),x0=i*B,z0=j*B,cx=x0+50,cz=z0+50;
+    G.box(cx,0,cz,80,.06,80,'#b9b3a6');
+    const inner={S:'#8c9a55',K:'#8c9a55',R:'#7f9350',C:'#a9a59b',A:'#a39d90',F:'#827f78',P:'#827f78',T:'#7d7568',H:'#c9bfae',L:'#c4b9a4'}[t]||'#6b6f70';
+    G.box(cx,.01,cz,72,.07,72,inner);
+    lamp(x0+11.5,z0+11.5,-1);lamp(x0+88.5,z0+88.5,1);
+    if(t=='S'){for(const a of[-1,1])for(const b of[-1,1]){const hx=cx+a*18,hz=cz+b*18,c=pick(['#e8dcc0','#b7cbb8','#d9a58a','#c9d3d8','#e6c98d']),f=b;
+        G.box(hx,0,hz,15,3.6,10,c);G.box(hx,3.6,hz,16.4,2.6,11.4,pick(['#6d3f35','#4f5a5c','#7b5a3e']),{tw:12,td:.6});wall(hx,hz,15.4,10.4,6);
+        G.box(hx,0,hz+f*5.05,1.4,2.3,.12,'#7a1f2b');for(const s of[-4.4,4.4])G.box(hx+s,1.2,hz+f*5.05,2.4,1.4,.12,'#ffe9a8');
+        G.box(hx+a*10,.03,hz+f*4,4,.07,17,'#bdb8ac');G.box(hx-a*5,3.6,hz-f*2,1.1,3.6,1.1,'#8d4a3a');
+        tree(hx-a*9.5,hz+f*9,rnd2(.8,1.15))}
+      for(let k=0;k<3;k++)tree(cx+(R()-.5)*8,cz-24+k*22,1)}
+    if(t=='C'){const n=pick([1,2,2,4]);const spots=n==1?[[0,0,58,58]]:n==2?(R()<.5?[[-16,0,28,62],[16,0,28,62]]:[[0,-16,62,28],[0,16,62,28]]):[[-16,-16,27,27],[16,-16,27,27],[-16,16,27,27],[16,16,27,27]];
+      for(const[dx,dz,w,d]of spots){const h=(n==1?1.2:1)*(18+R()*50),c=pick(['#c9a27f','#a86b52','#d8cdb8','#8fa0a3','#b98a63','#9c8f86']);H.box(cx+dx,0,cz+dz,w,4,d,'#efe2c8');H.box(cx+dx,4,cz+dz,w,h,d,c,{top:'#6e6a64'});wall(cx+dx,cz+dz,w,d,h);
+        G.box(cx+dx,4+h,cz+dz,w+.8,.7,d+.8,c);if(R()<.6)H.box(cx+dx,4.7+h,cz+dz,w*.55,h*.25,d*.55,c,{top:'#6e6a64'});if(R()<.5){const ty=4.7+h+(1),q=w*.3;G.cyl(cx+dx+q,ty-1,cz+dz,1.6,1.6,3,'#7b5038',8);G.cyl(cx+dx+q,ty+2,cz+dz,1.9,.1,1.2,'#4d3528',8)}}}
+    if(t=='A'){for(const a of[-1,1]){const h=9+Math.round(R()*3)*4;H.box(cx+a*20,0,cz+8,22,h,52,pick(['#a65a44','#b8785a','#8f5145']),{top:'#5d5752'});wall(cx+a*20,cz+8,22,52,h);G.box(cx+a*20,h,cz+8,22.8,.6,52.8,'#e0d2b8');G.box(cx+a*20,3,cz-18.8,20,.3,1.8,pick(['#ff6b4f','#0c3a3d','#ffd23e']))}tree(cx,cz-20);tree(cx,cz+26)}
+    if(t=='F'||t=='P'){const c=t=='P'?'#9c5b48':'#8d8678';H.box(cx,0,cz+16,64,10,40,c,{top:'#5f5a55'});wall(cx,cz+16,64,40,12);for(let k=0;k<6;k++)G.box(cx-26.5+k*10.6,10,cz+16,10.4,4,40,'#b9c4c4',{tw:.5,ry:0});
+      for(const s of[-22,-10]){G.cyl(cx+s,0,cz+30,1.9,1.3,34,'#a8634d',10);G.cyl(cx+s,31,cz+30,1.5,1.45,2,'#efe2c8',10)}
+      if(t=='P')sign(cx+14,7.4,cz-4.12,30,4,[j==3?'Planta de montaje':'Planta de carrocerías'],'#0c3a3d','#ffffff')}
+    if(t=='G'){G.box(cx,0,cz+22,34,4.4,14,'#f3ece0');wall(cx,cz+22,34,14,5);G.box(cx,4.4,cz+22,35,.9,15,'#ff6b4f');G.box(cx-8,.6,cz+14.9,10,2.6,.15,'#254b52');G.box(cx+9,0,cz+14.9,7,3.4,.15,'#d8cdb8');
+      G.box(cx,5.2,cz-6,30,.8,16,'#f3ece0');G.box(cx,5.3,cz-6,30.5,.4,16.5,'#ff6b4f');for(const s of[-9,9]){G.cyl(cx+s,0,cz-6,.3,.3,5.3,'#f3ece0',8);for(const q of[-3,3]){G.box(cx+s,0,cz-6+q,1.1,1.9,.7,'#e0402a');G.box(cx+s,1.2,cz-6+q,.8,.5,.75,'#fff');}wall(cx+s,cz-6,1.4,8,3)}
+      G.cyl(cx+30,0,cz-32,.25,.25,7,'#f3ece0',8);const g=STN.find(s=>s.i==i&&s.j==j);g.sign=sign(cx+30,8.4,cz-32,7,4.4,['GAS','39¢'],'#ffd23e','#7a1f2b');G.box(cx+30,6.1,cz-31.8,7.4,4.7,.3,'#7a1f2b')}
+    if(t=='D'){G.box(cx,0,cz+22,50,6,16,'#2c5a63');wall(cx,cz+22,50,16,7);G.box(cx,6,cz+22,53,1.2,19,'#fff');for(let k=-3;k<=3;k++)G.box(cx+k*8,0,cz+13.9,.4,6,.3,'#fff');sign(cx,9.2,cz+14,30,4,[j==4?'Marge Motors':'Autos Dombrowski'],'#ff6b4f','#2a0b04');G.box(cx,7.1,cz+14.4,.5,3,.5,'#fff')}
+    if(t=='H'){H.box(cx,0,cz+14,64,10,40,'#e6dac4',{top:'#8c867b'});for(let k=0;k<4;k++)H.box(cx-24+k*16,10,cz+14,10,46,38,'#d8c8ab',{top:'#8c867b'});H.box(cx,10,cz+16,60,42,12,'#c9b797',{top:'#8c867b'});wall(cx,cz+14,64,40,56);sign(cx,12.5,cz-6.4,34,4.4,['General Motors'],'#0c3a3d','#fff');for(const s of[-1,1]){tree(cx+s*28,cz-26);G.cyl(cx+s*12,0,cz-14,.12,.08,11,'#dfe3e2',6);G.box(cx+s*12-1.6,9,cz-14,3,1.8,.08,s>0?'#ff6b4f':'#ffd23e')}}
+    if(t=='U'){H.box(cx,0,cz+16,44,9,30,'#8f5145',{top:'#5d5752'});wall(cx,cz+16,44,30,10);sign(cx,11.4,cz+.7,28,4,['Local sindical'],'#fff','#7a1f2b');tree(cx-28,cz-20);tree(cx+28,cz-20)}
+    if(t=='L'){G.box(cx,0,cz+16,56,1.2,40,'#e8dfcd');G.box(cx,1.2,cz+18,50,11,32,'#d9cdb4');G.box(cx,12.2,cz+16,54,4,38,'#c9bb9e',{td:.6});for(let k=0;k<7;k++)G.cyl(cx-21+k*7,1.2,cz-.5,.9,.8,11,'#f1e9d9',10);wall(cx,cz+16,56,40,16);sign(cx,13.4,cz-3.4,22,2.2,['Biblioteca'],'#0c3a3d','#fff')}
+    if(t=='K'||t=='R'){for(let k=0;k<13;k++){const a=k/13*6.28;tree(cx+Math.sin(a)*27,cz+Math.cos(a)*27,.8+R()*.5)}G.cyl(cx,.05,cz,8,8,.5,'#e3d8c3',18);G.cyl(cx,.3,cz,7,7,.35,'#6fb3bd',18);G.cyl(cx,0,cz,1,.6,3,'#e3d8c3',10);wall(cx,cz,14,14,2)}
+    if(t=='T'){for(const a of[-1,1])for(const b of[0,1]){const x=cx+a*17,z=cz+2+b*24;G.cyl(x,0,z,9.5,9.5,9,b^(a>0)?'#f3ece0':'#ff8d6e',20);G.cyl(x,9,z,9.5,1,1.4,'#c9bfae',20);wall(x,z,17,17,10)}if(i==5)sign(cx,5.4,z0+36.5,24,3.2,['Terminal de crudo'],'#ffd23e','#0c3a3d'),G.box(cx,0,z0+37,.5,5,.5,'#38484a')}
+  }
+  // orilla sur y horizonte
+  water=new T.Mesh(new T.PlaneGeometry(W+900,260),new T.MeshLambertMaterial({color:'#3f8f9c'}));water.rotation.x=-Math.PI/2;water.position.set(W/2,-.3,-148);scene.add(water);
+  G.box(W/2,0,-16.5,W+60,1,.6,'#d8cdb8');
+  for(let k=0;k<46;k++){const x=-260+k*27,h=8+R()*34;H.box(x,-1,-300-R()*30,18+R()*10,h,14,pick(['#b98a7a','#a87f7c','#c79a84']));}
+  for(let k=0;k<30;k++){const h=8+R()*20;H.box(-60+k*28,0,W+55+R()*30,20,h,16,'#9c8f86');if(k<26)for(const s of[-55,W+55])H.box(s+(R()-.5)*20,0,k*28,18,h*(s<0?1.2:.9),20,pick(['#a68474','#958b84']))}
+  // barco
+  G.box(420,-.4,-70,16,5,70,'#8c2f39',{tw:18,td:74});G.box(420,4.6,-96,12,8,10,'#f3ece0');G.cyl(420,12,-96,1.8,1.6,5,'#ff6b4f',10);
+  const tex=(lit)=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle=lit?'#000':'#fff';g.fillRect(0,0,128,128);let s=3;for(let a=0;a<4;a++)for(let b=0;b<4;b++){s=(s*137+41)%101;const on=s<34;if(lit){if(!on)continue;g.fillStyle='#d9954a'}else g.fillStyle=on?'#e9c587':'#46616a';g.fillRect(a*32+7,b*32+7,18,19)}const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t};
+  const add=(m,mat)=>{const o=new T.Mesh(m.geo(),mat);o.castShadow=o.receiveShadow=true;scene.add(o)};
+  add(G,matV);add(H,new T.MeshLambertMaterial({vertexColors:true,map:tex(0),emissiveMap:tex(1),emissive:0xffffff,emissiveIntensity:.55}));
+  // coches sin vender: solares que se llenan a medida que avanza la crisis
+  for(const[i,j,nr]of[[5,4,4],[1,2,4],[6,3,5],[6,1,5]])for(let r=0;r<nr;r++){const g=new T.Group();for(let k=0;k<7;k++){const x=i*B+23+k*(k<3?5:5)+(k>3?20:0)-(k==3?0:0);if(k==3)continue;const z=j*B+(nr>4?20:20)+r*6.4;if(z>j*B+56-(nr>4?14:0))continue;const m=new T.Mesh(carGeo('big',PAINT.big[(k+r*2)%6]),matV);m.position.set(x,.07,z);m.castShadow=true;g.add(m);wall(x,z,2.2,5.9,2,r)}g.min=r;scene.add(g);lots.push(g)}
+  // plano para el radar
+  mapCv=document.createElement('canvas');mapCv.width=mapCv.height=1400;const g=mapCv.getContext('2d');g.fillStyle='#f3ece0';g.fillRect(0,0,1400,1400);
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){g.fillStyle={S:'#7f9a78',K:'#6f8f5a',R:'#6f8f5a',G:'#ff8d6e',H:'#d9b9a4',F:'#84918f',P:'#667876',T:'#84918f'}[blk(i,j)]||'#4d7476';g.fillRect((W-(i+1)*B+10)*2,(W-(j+1)*B+10)*2,160,160)}
+}
+const rnd2=(a,b)=>a+R()*(b-a);
+
+/* ---------- Entidades ---------- */
+let cars=[],peds=[],barrels=[],P={x:350,z:322,a:Math.PI,v:0,car:null,mesh:null,t:0},cop=null,wanted=0,over=0,calm=0,cold=0;
+const DIR=[[0,1],[1,0],[0,-1],[-1,0]], ang=d=>Math.atan2(DIR[d][0],DIR[d][1]);
+function mkCar(t,x,z,a,o={}){const p=o.paint||PAINT[t][Math.floor(Math.random()*PAINT[t].length)],m=new T.Mesh(carGeo(t,p),matV);m.castShadow=true;scene.add(m);
+  const c={t,...CARS[t],mesh:m,x,z,a,vx:0,vz:0,v:0,fuel:o.fuel??CARS[t].tank*.7,kind:'parked',plate:o.plate||String(100+Math.floor(Math.random()*899)),...o};place(c);cars.push(c);return c}
+const place=c=>{c.mesh.position.set(c.x,.05,c.z);c.mesh.rotation.y=c.a};
+function rmCar(c){scene.remove(c.mesh);cars=cars.filter(k=>k!=c)}
+function person(shirt,pants,hair,skin){const g=new T.Group(),b=new Mesher();b.box(0,.85,0,.5,.62,.28,shirt,{tw:.56});b.box(0,1.5,0,.27,.3,.27,skin);b.box(0,1.68,-.03,.33,.18,.34,hair);b.box(0,1.45,-.13,.32,.3,.1,hair);for(const s of[-1,1])b.box(s*.34,.86,0,.13,.58,.16,shirt);
+  g.add(new T.Mesh(b.geo(),matV));for(const s of[-1,1]){const l=new Mesher();l.box(0,-.86,0,.24,.86,.24,pants,{tw:.19});l.box(0,-.86,.05,.2,.1,.36,'#3a2620');const m=new T.Mesh(l.geo(),matV);m.position.set(s*.13,.88,0);g.add(m)}
+  g.children.forEach(m=>m.castShadow=true);scene.add(g);return g}
+const legs=(g,t,v)=>{const s=Math.sin(t)*Math.min(.8,v*.25);g.children[1].rotation.x=s;g.children[2].rotation.x=-s};
+function traffic(era){for(const c of cars.filter(c=>c.kind=='traffic'))rmCar(c);
+  for(let k=0;k<era.tr;k++){const d=Math.floor(Math.random()*4);let i,j,n=0;do{i=1+Math.floor(Math.random()*(N-1));j=1+Math.floor(Math.random()*(N-1));n++}while(n<30&&Math.hypot(i*B-P.x,j*B-P.z)<90);
+    const t=Math.random()<era.small?(Math.random()<.5?'imp':'small'):(Math.random()<.6?'big':'mid'),[dx,dz]=DIR[d];
+    const c=mkCar(t,i*B-dz*4.4+dx*25,j*B+dx*4.4+dz*25,ang(d),{kind:'traffic'});c.d=d;c.ni=i+dx;c.nj=j+dz;c.stage=0;c.block=0;c.sp=rnd(9,14);if(c.ni<0||c.ni>N||c.nj<0||c.nj>N)rmCar(c)}}
+function stations(era,n){ // estado de las cinco gasolineras
+  const st={2:[{p:.53,q:90,r:'Impares'},{p:.51,q:40,r:'Pares'},{p:0,q:0,shut:1},{p:.55,q:15,r:'Impares'},{p:0,q:0,shut:1}],
+    3:[{p:.53,q:40},{p:.54,q:30},{p:0,shut:1},{p:.55,q:20},{p:0,shut:1}]}[n]||STN.map(()=>n==5?{p:0,q:0,shut:1}:{p:era.gas,q:n==1?20:n==4?10:0});
+  for(const c of cars.filter(c=>c.kind=='queue'))rmCar(c);
+  STN.forEach((s,k)=>{s.st={q:0,r:'',...st[k]};signTex(s.sign.cv,s.st.shut?['NO HAY','GASOLINA']:['GAS '+Math.round(s.st.p*100)+'¢',s.st.r||'Abierto'],s.st.shut?'#fff':'#ffd23e','#7a1f2b');s.sign.t.needsUpdate=true;
+    const n=Math.min(9,Math.round(s.st.q/10));for(let q=0;q<n;q++)mkCar(['big','mid','small','big'][q%4],s.i*B+34+q*6.6,s.j*B+8.2,-Math.PI/2,{kind:'queue'})})}
+function setEra(n){const e=ERA[n];S.ch=n;S.max=Math.max(S.max,n);save();
+  const a=C(e.sky[0]),b=C(e.sky[1]),pos=sky.geometry.attributes.position,cc=[];for(let i=0;i<pos.count;i++){const k=clamp(pos.getY(i)/420,0,1)**.6,q=b.clone().lerp(a,k);cc.push(q.r,q.g,q.b)}sky.geometry.setAttribute('color',new T.Float32BufferAttribute(cc,3));
+  scene.fog.color.copy(b);snow.visible=!!e.snow;sun.color.set(e.snow?'#fff3ea':'#ffd2a0');sun.intensity=e.snow?.65:.95;hemi.intensity=e.snow?.72:.62;
+  lots.forEach(g=>g.visible=g.min<=n);stations(e,n);traffic(e);if(cop){rmCar(cop);cop=null}wanted=0;$('radio').hidden=true;radioT=0;hudInfo()}
+
+const BAR=[
+ [350,150-126,'El detonante','En octubre de 1973 los países árabes productores recortan la producción y limitan las exportaciones a algunos países, en protesta por el apoyo de Estados Unidos a Israel en la guerra del Yom Kipur.','Yale, Energy History'],
+ [250,18+3,'El barril','El crudo pasó de 2,90 dólares el barril antes del embargo a 11,65 dólares en enero de 1974: casi se multiplicó por cuatro.','Federal Reserve History'],
+ [250,585,'El surtidor','El galón de gasolina subió de 0,39 a 0,53 dólares, un 36 %. Mucho menos que el crudo, porque el precio final incluye también refino, distribución e impuestos, y había controles de precios.','History.com'],
+ [650,420,'55 millas por hora','El límite nacional de velocidad se fijó en 55 millas por hora (unos 89 km/h) para ahorrar combustible. De paso, bajaron las muertes en carretera.','AOL / Departamento de Estado de EE. UU.'],
+ [50,150,'La recesión','La recesión estadounidense duró de noviembre de 1973 a marzo de 1975 y puso fin a la larga expansión de posguerra.','Wikipedia, 1973–1975 recession'],
+ [450,555,'Estanflación','Paro e inflación altos a la vez. Un shock de oferta encarece los costes y reduce la producción: estimular la demanda agrava los precios, y frenarla agrava el paro. En mayo de 1975 el paro llegó al 9 %.','Fiveable, resumen docente'],
+ [150,312,'Dependencia','Entre 1967 y 1975 las importaciones pasaron del 19 % al 36 % del consumo de petróleo de Estados Unidos.','Econlib'],
+ [650,85+12,'Nuevas reglas','La crisis dejó instituciones duraderas: la Reserva Estratégica de Petróleo y las normas de consumo para los automóviles.','Departamento de Estado de EE. UU.'],
+ [32,524,'Ganadores','No todos perdieron. En 1973 los beneficios de Exxon crecieron un 59,5 % y superaron a los de General Motors.','New York Times, 1-2-1974 (práctica, ejercicio 4)'],
+ [450,85+14,'¿Y aquí?','En España la crisis coincidió con el final del franquismo y el ajuste se retrasó. La inflación superó el 20 % en 1977, año de los Pactos de la Moncloa. En Euskadi golpeó a la siderurgia y la construcción naval, reconvertidas en los años ochenta.','Conocimiento general; contrastar en clase']];
+
+/* ---------- Física ---------- */
+function hit(x,z,r){const o=obs[Math.floor(x/B)+','+Math.floor(z/B)];if(!o)return null;for(const b of o){if(b.min>S.ch)continue;const nx=clamp(x,b.x0,b.x1),nz=clamp(z,b.z0,b.z1),dx=x-nx,dz=z-nz,d=dx*dx+dz*dz;if(d<r*r){if(d>1e-6){const l=Math.sqrt(d);return[dx/l*(r-l),dz/l*(r-l)]}
+  const e=[x-b.x0,b.x1-x,z-b.z0,b.z1-z],m=Math.min(...e),k=e.indexOf(m);return k==0?[-m-r,0]:k==1?[m+r,0]:k==2?[0,-m-r]:[0,m+r]}}return null}
+function drive(c,dt,thr,st,hb){let fx=Math.sin(c.a),fz=Math.cos(c.a),vf=c.vx*fx+c.vz*fz,vl=-c.vx*fz+c.vz*fx;
+  if(thr>0)vf+=c.acc*thr*(vf<0?2.4:Math.max(0,1-vf/c.max))*dt;else if(thr<0)vf+=vf>.5?22*thr*dt:7*thr*Math.max(0,1+vf/9)*dt;
+  vf-=vf*(.12+(thr?0:.35))*dt;if(hb)vf-=Math.sign(vf)*Math.min(Math.abs(vf),11*dt);
+  c.a+=st*c.turn*clamp(vf/7,-1,1)/(1+Math.abs(vf)/30)*(hb?1.35:1)*dt;vl*=Math.exp(-(hb?1.6:7)*dt);
+  fx=Math.sin(c.a);fz=Math.cos(c.a);c.vx=fx*vf-fz*vl;c.vz=fz*vf+fx*vl;c.x+=c.vx*dt;c.z+=c.vz*dt;c.v=vf;
+  for(const s of[1.6,-1.6]){const h=hit(c.x+fx*s,c.z+fz*s,1.05);if(h){c.x+=h[0];c.z+=h[1];const l=Math.hypot(...h)||1,nx=h[0]/l,nz=h[1]/l,vn=c.vx*nx+c.vz*nz;if(vn<0){c.vx-=nx*vn*1.25;c.vz-=nz*vn*1.25;if(vn<-6&&c==P.car)thud(-vn)}}}
+  c.x=clamp(c.x,-9,W+9);c.z=clamp(c.z,-13,W+9);
+  for(const o of cars)if(o!=c&&Math.abs(o.x-c.x)<8&&Math.abs(o.z-c.z)<8)for(const s of[1.5,-1.5])for(const q of[1.5,-1.5]){const dx=c.x+fx*s-o.x-Math.sin(o.a)*q,dz=c.z+fz*s-o.z-Math.cos(o.a)*q,d=Math.hypot(dx,dz);
+    if(d<2.2&&d>.01){const k=2.2-d,nx=dx/d,nz=dz/d;c.x+=nx*k;c.z+=nz*k;const vn=c.vx*nx+c.vz*nz;if(vn<0){c.vx-=nx*vn*1.3;c.vz-=nz*vn*1.3;if(vn<-6&&c==P.car)thud(-vn);if(o.kind=='traffic')o.block=1.2}}}
+  place(c);c.mesh.rotation.z=clamp(-vl*.012,-.06,.06)}
+function ai(c,dt){const L=(i,j,d,k)=>[i*B-DIR[d][1]*4.4+DIR[d][0]*k,j*B+DIR[d][0]*4.4+DIR[d][1]*k];
+  let[tx,tz]=c.stage?L(c.ni,c.nj,c.d,12):L(c.ni,c.nj,c.d,-12);const dx=tx-c.x,dz=tz-c.z,l=Math.hypot(dx,dz);
+  if(l<1.6){if(!c.stage){const op=[0,1,2,3].filter(d=>d!=(c.d+2)%4&&c.ni+DIR[d][0]>=0&&c.ni+DIR[d][0]<=N&&c.nj+DIR[d][1]>=0&&c.nj+DIR[d][1]<=N);
+      c.d=op.includes(c.d)&&Math.random()<.5?c.d:op[Math.floor(Math.random()*op.length)];c.stage=1}else{c.ni+=DIR[c.d][0];c.nj+=DIR[c.d][1];c.stage=0}return}
+  let go=c.sp*(c.stage?.6:1);const fx=dx/l,fz=dz/l;c.ign=(c.ign||0)-dt;
+  if(c.ign<=0){const see=o=>{const ox=o.x-c.x,oz=o.z-c.z,f=ox*fx+oz*fz,s=Math.abs(-ox*fz+oz*fx);return f>0&&f<9.5&&s<2.3};
+    if((P.car!=c&&see(P.car||P))||cars.some(o=>o!=c&&o.kind!='queue'&&o.kind!='parked'&&see(o)))go=0}
+  if(c.block>0){c.block-=dt;go=0}
+  c.v+=clamp(go-c.v,-20*dt,6*dt);if(c.v<.2){c.wait=(c.wait||0)+dt;if(c.wait>3.5){c.ign=2;c.wait=0}}else c.wait=0;
+  c.x+=fx*c.v*dt;c.z+=fz*c.v*dt;let da=Math.atan2(fx,fz)-c.a;da=Math.atan2(Math.sin(da),Math.cos(da));c.a+=da*Math.min(1,dt*6);place(c)}
+function police(dt){const me=P.car,mph=me?Math.abs(me.v)*2.237:0,lim=ERA[S.ch].lim;if(!lim||cold>0){cold-=dt;}
+  if(lim&&cold<=0&&!wanted){over=mph>58?over+dt:Math.max(0,over-dt);if(over>2.2){wanted=1;over=0;radio('Policía','Ibas a más de 55 millas por hora. Para que te pongan la multa o baja la velocidad y despístalos.');
+      const i=clamp(Math.round(P.x/B),0,N),j=clamp(Math.round(P.z/B)+(P.z>350?-1:1),0,N);cop=mkCar('police',i*B-4,j*B,Math.atan2(P.x-i*B,P.z-j*B),{kind:'cop',paint:'#f5f5f5'});calm=0}}
+  if(!cop)return;const dx=P.x-cop.x,dz=P.z-cop.z,d=Math.hypot(dx,dz);let tx=P.x,tz=P.z;
+  if(d>42){const near=v=>Math.round(v/B)*B,onX=Math.abs(cop.x-near(cop.x))<12,onZ=Math.abs(cop.z-near(cop.z))<12; // va por las calles
+    if(Math.abs(dx)>Math.abs(dz)){if(onZ){tx=cop.x+Math.sign(dx)*30;tz=near(cop.z)}else{tx=near(cop.x);tz=near(cop.z)}}else if(onX){tz=cop.z+Math.sign(dz)*30;tx=near(cop.x)}else{tx=near(cop.x);tz=near(cop.z)}}
+  let da=Math.atan2(tx-cop.x,tz-cop.z)-cop.a;da=Math.atan2(Math.sin(da),Math.cos(da));cop.stuck=Math.abs(cop.v)<1?(cop.stuck||0)+dt:0;
+  if(cop.stuck>1.4&&d>12)cop.rev=1;if(cop.rev>0){cop.rev-=dt;drive(cop,dt,-1,-Math.sign(da))}else drive(cop,dt,d<9?-.4:Math.abs(da)>1?.45:1,clamp(da*2.5,-1,1),Math.abs(da)>1.2);
+  if(mph>58)wanted=Math.min(3,wanted+dt*.12);calm=d>60&&mph<=57?calm+dt:0;
+  cop.t0=d<11&&mph<9?(cop.t0||0)+dt:0;
+  if(cop.t0>1.1){const f=15*Math.ceil(wanted);S.money-=f;save();endCop();toast('Multa de '+f+' $','El límite de 55 ahorra combustible')}else if(calm>5){endCop();toast('Los has despistado','')}}
+function endCop(){if(cop)rmCar(cop);cop=null;wanted=0;cold=9;over=0}
+
+/* ---------- Sonido (sintetizado) ---------- */
+let AC,eng,engG,mus=true,step=0,nextT=0,master;
+function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);eng=AC.createOscillator();eng.type='sawtooth';const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=260;engG=AC.createGain();engG.gain.value=0;eng.connect(f);f.connect(engG);engG.connect(master);eng.start()}catch(e){AC=null}}
+function note(fr,t,l,v,ty,fc){const o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();o.type=ty;o.frequency.value=fr;f.type='lowpass';f.frequency.setValueAtTime(fc*2.5,t);f.frequency.exponentialRampToValueAtTime(fc,t+l);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+l);o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+l)}
+function noise(t,l,v,hp){const b=AC.createBuffer(1,AC.sampleRate*l,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type='highpass';f.frequency.value=hp;g.gain.value=v;s.connect(f);f.connect(g);g.connect(master);s.start(t)}
+const thud=v=>{if(AC)noise(AC.currentTime,.18,Math.min(.5,v*.03),200)};
+const LINE=[0,-1,0,7,-1,10,-1,12,0,-1,3,-1,5,-1,7,10];
+function sound(){if(!AC)return;const c=P.car,run=!paused&&c;engG.gain.setTargetAtTime(run?.05+Math.min(.07,Math.abs(c.v)*.002):0,AC.currentTime,.08);if(c)eng.frequency.setTargetAtTime(38+(Math.abs(c.v)%12)*4+Math.abs(c.v)*1.2,AC.currentTime,.06);
+  if(!mus||!playing)return;if(nextT<AC.currentTime)nextT=AC.currentTime+.05;while(nextT<AC.currentTime+.2){const s=step%16,bar=Math.floor(step/16)%4,root=55*[1,1,1.335,.891][bar],n=LINE[s];if(n>=0)note(root*2**(n/12),nextT,.17,.16,'sawtooth',300);if(s%4==2)[3,7,10].forEach(q=>note(root*4*2**(q/12),nextT,.08,.025,'square',900));if(s%8==0)note(52,nextT,.16,.4,'sine',200);if(s%8==4)noise(nextT,.12,.08,1400);if(s%2==0)noise(nextT,.03,.035,6000);nextT+=.142;step++}}
+
+/* ---------- Interfaz ---------- */
+let playing=false,paused=true,objective=null,run=0,talkRes=null,panels=0,radioT=0,bigT=0;
+const never=new Promise(()=>{});
+const hudInfo=()=>{const e=ERA[S.ch];$('date').textContent=e.d;$('money').textContent=eur(S.money)+' $';$('gas').textContent=e.gas?'Galón: '+eur(e.gas)+' $':'';$('objT').textContent=e.n};
+function radio(who,t,s=11){const r=$('radio');r.innerHTML='<b>'+esc(who)+'</b>'+esc(t);r.hidden=false;radioT=s}
+function toast(a,b,s=2.6){$('big').innerHTML=esc(a)+'<span>'+esc(b)+'</span>';$('big').hidden=false;bigT=s}
+const FACE={Ane:['#3a2230','#f0b999','#ff6b4f'],Dolores:['#1f1a1a','#c98a66','#0c3a3d'],Marge:['#e9c46a','#f3c7ab','#a8577a'],Walt:['#9a9a94','#e3a987','#4d7f8f']};
+const JOB={Ane:'Ane, economista en prácticas',Dolores:'Dolores, analista de la casa',Marge:'Marge, concesionaria',Walt:'Walt, encargado y sindicalista'};
+function face(w){const[h,s,c]=FACE[w],big=w=='Ane'||w=='Dolores'||w=='Marge';return`<svg viewBox="0 0 84 96" aria-hidden="true"><rect width="84" height="96" fill="#ffd9d0"/><circle cx="66" cy="22" r="30" fill="#ffb38a"/>${big?`<path d="M14 82V38C14 14 70 14 70 38v44z" fill="${h}"/>`:''}<path d="M8 96c2-22 18-26 34-26s32 4 34 26z" fill="${c}"/><path d="M34 58h16v16q-8 7-16 0z" fill="${s}"/><path d="M34 62q8 7 16 0v5q-8 6-16 0z" fill="#0002"/><ellipse cx="42" cy="44" rx="17" ry="20" fill="${s}"/><path d="M24 42C22 16 62 16 60 42c-4-12-12-15-20-14-8 0-13 4-16 14z" fill="${h}"/>${w=='Walt'?'<path d="M33 52q9-6 18 0l-2 4q-7-3-14 0z" fill="#9a9a94"/>':'<path d="M36 55q6 5 12 0z" fill="#b8321a"/>'}<circle cx="35" cy="44" r="2.2" fill="#0b2527"/><circle cx="49" cy="44" r="2.2" fill="#0b2527"/>${w=='Dolores'?'<g fill="none" stroke="#0b2527" stroke-width="1.8"><circle cx="35" cy="44" r="6"/><circle cx="49" cy="44" r="6"/></g>':''}</svg>`}
+const guard=r=>r==run?null:never;
+function say(who,t){const r=run;paused=true;$('face').innerHTML=face(who);$('who').textContent=JOB[who];$('what').textContent=t;$('talk').hidden=false;$('next').focus({preventScroll:true});
+  return new Promise(res=>talkRes=()=>{talkRes=null;$('talk').hidden=true;paused=!!panels;res()}).then(()=>guard(r))}
+$('next').onclick=()=>talkRes&&talkRes();
+// Ventana: mount recibe la caja y una función para cerrarla
+function panel(title,sub,html,mount){const r=run;paused=true;panels=1;const b=$('box');b.innerHTML=`<header><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</header><main>${html}</main>`;$('modal').hidden=false;b.scrollTop=0;b.focus({preventScroll:true});
+  b.querySelectorAll('[data-a]').forEach(bindAns);
+  return new Promise(res=>{const close=v=>{if(r!=run)return;$('modal').hidden=true;panels=0;paused=!playing;res(v)};mount?mount(b,close):0;b.querySelectorAll('[data-close]').forEach(e=>e.onclick=()=>close(e.dataset.close))}).then(v=>r==run?v:never)}
+function bindAns(e){e.value=S.ans[e.dataset.a]||'';e.oninput=()=>{S.ans[e.dataset.a]=e.value;save()}}
+const more='<button class="hot" data-close="1">Seguir</button>';
+const open=(id,q)=>`<label for="a-${id}">${q}</label><textarea id="a-${id}" data-a="${id}" placeholder="Puedes escribirlo ahora o completarlo luego en el cuaderno"></textarea>`;
+const OPEN={
+ giro:['Ejercicio 3','Identifica y explica un punto de inflexión en la historia de General Motors. ¿Por qué lo consideras crucial?'],
+ gm:['Ejercicio 5','¿Cómo afectó la crisis del petróleo de 1973 a las operaciones y la rentabilidad de GM? Analiza los factores concretos.'],
+ graf:['Ejercicio 7','Describe los cambios de cuota de GM, Ford y Chrysler entre 1961 y 1986 y relaciónalos con la crisis y con los importados de bajo consumo.'],
+ hoy:['Ejercicio 9','¿Cómo cambió la demanda de tipos de automóvil y cómo respondió GM? A partir de tu familia, ¿cuál es la situación actual?']};
+// Pregunta tipo test: 10 puntos a la primera, 5 a la segunda
+function quiz(id,title,q,opts,why,extra=''){const list=opts.map((t,i)=>({t,ok:!i})).sort(()=>Math.random()-.5);
+  return panel(title,'',`${extra}<h3>${q}</h3><div class="opts">${list.map((o,i)=>`<button data-i="${i}">${o.t}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>`,(b,close)=>{let n=0;b.querySelectorAll('.opts button').forEach(e=>e.onclick=()=>{const o=list[e.dataset.i];if(!o.ok){n++;e.className='no';e.disabled=true;b.querySelector('#fb').innerHTML='<div class="fb">No es eso. Vuelve a leer y prueba otra vez.</div>';return}
+    e.className='ok';b.querySelectorAll('.opts button').forEach(k=>k.disabled=true);const p=n==0?10:n==1?5:0;if(!(id in S.q)){S.q[id]=p;S.pts+=p;save()}
+    b.querySelector('#fb').innerHTML=`<div class="fb"><b>Correcto${p?' (+'+p+' puntos)':''}.</b> ${why}</div><button class="hot">Seguir</button>`;const k=b.querySelector('#fb button');k.onclick=()=>close();k.focus()})})}
+const news=(h,sub,body)=>panel(h,sub,body+`<p class="src">Periódico ficticio con datos reales.</p>`+more);
+const NYT='<p class="src">Datos: New York Times, 1-2-1974 y 24-3-1974, según la práctica (ejercicios 4 y 8).</p>';
+
+/* ---------- Objetivos ---------- */
+function goal(label,o){const r=run;$('objL').textContent=label;return new Promise(res=>{objective={label,r:8,...o,res:v=>{objective=null;$('objL').textContent='';res(v)}}}).then(v=>r==run?v:never)}
+const go=(label,p,o={})=>goal(label,{x:p.x,z:p.z,check:()=>Math.hypot(P.x-p.x,P.z-p.z)<(o.r||8)&&(!P.car||Math.abs(P.car.v)<(o.v||9)),skip(){if(P.car){Object.assign(P.car,{x:p.x,z:p.z,vx:0,vz:0,v:0});place(P.car)}P.x=p.x;P.z=p.z},...o});
+const ride=(label,c)=>goal(label,{x:c.x,z:c.z,r:3,check:()=>P.car==c,skip:()=>enter(c)});
+function enter(c){P.car=c;c.kind='player';P.mesh.visible=false}
+function leave(){const c=P.car;if(!c)return;P.car=null;c.kind='parked';c.vx=c.vz=c.v=0;P.a=c.a;for(const s of[2.2,-2.2,4]){P.x=c.x+Math.cos(c.a)*s;P.z=c.z-Math.sin(c.a)*s;if(!hit(P.x,P.z,.5))break}P.mesh.visible=true}
+function start(x,z,a){if(P.car)leave();for(const c of cars.filter(c=>c.kind=='parked'&&c.own))rmCar(c);Object.assign(P,{x,z,a,v:0});P.mesh.visible=true;camSnap=true}
+const HQ=front(3,3);
+const given=(t,x,z,a,o)=>mkCar(t,x,z,a,{own:1,...o});
+let fueled=0,lastFuel=null;
+async function pump(s){const c=P.car,odd=+c.plate%2,room=c.tank-c.fuel,t=s.st;
+  if(t.shut)return panel(s.n,'',`<p>El surtidor está seco. El encargado ha colgado un cartel y se ha ido a casa.</p>`+more);
+  if(t.r&&(t.r=='Pares')==!!odd)return panel(s.n,'Hoy solo matrículas '+t.r.toLowerCase(),`<p>Tu matrícula, ${c.plate}, termina en ${odd?'impar':'par'}. El encargado señala la cola y te pide que des la vuelta.</p><p>El racionamiento par-impar limita quién puede comprar cada día para acortar las colas.</p>`+more);
+  const g=Math.min(10,room),cost=g*t.p;
+  if(g<.5)return panel(s.n,'','<p>El depósito está casi lleno. No hace falta repostar.</p>'+more);
+  const v=await panel(s.n,`${eur(t.p)} $ el galón. ${t.q?'Espera: '+t.q+' minutos':'Sin espera'}`,`<div class="nums"><div><strong>${eur(cost)} $</strong>por ${eur(g,1)} galones</div><div><strong>${eur(t.q/60*4)} $</strong>vale tu tiempo de espera, a unos 4 $ la hora</div><div><strong>${eur(cost+t.q/15)} $</strong>es el coste total</div></div><div class="row"><button class="hot" data-close="si">${t.q?'Hacer cola y repostar':'Repostar'}</button><button class="soft" data-close="no">Marcharme</button></div>`);
+  if(v=='si'){c.fuel+=g;S.money-=cost;save();hudInfo();fueled++;lastFuel={s,g,cost,time:t.q/15};toast('+'+eur(g,1)+' galones',t.q?t.q+' minutos de cola':'')}}
+
+/* ---------- Misiones ---------- */
+const M=[
+async()=>{ // 1. Septiembre de 1973
+  start(HQ.x+8,HQ.z+4,Math.PI);const car=given('big',HQ.x-6,HQ.z-4,Math.PI/2,{fuel:14,paint:'#7a1f2b'});
+  await say('Dolores','Bienvenida a Detroit, Ane. Estás ante la mayor empresa industrial del mundo. En 1954 llegó a vender el 54 % de los coches del país.');
+  await say('Dolores','Hoy toca algo fácil: llevar esta berlina grande al concesionario de Marge. Camina hasta el coche y pulsa F, o el botón Coche.');
+  await ride('Sube a la berlina burdeos',car);radio('Radio Motor','Año de récord para la industria: nadie quiere quedarse sin su ocho cilindros. La gasolina sigue a 39 centavos el galón.');
+  await go('Lleva la berlina a Marge Motors',front(5,4));
+  await say('Marge','¡Qué preciosidad! Cuanto más grande, más extras; cuantos más extras, más margen. Así funciona esta casa desde los tiempos de Sloan.');
+  await quiz('sloan','La escalera de Sloan','¿En qué consistía la estrategia que Alfred P. Sloan implantó en GM desde los años veinte?',['Una marca para cada nivel de renta, con cambio anual de modelo','Un único modelo muy básico, con rebajas anuales de precio','Una marca de lujo para cada país, con ventas solo por encargo','Un catálogo de coches pequeños, con bajo consumo como lema'],'Frente al Modelo T de Ford, barato y uniforme, GM segmentó el mercado: Chevrolet en la base, Cadillac arriba y tres marcas en medio. El cliente «subía» de coche y el margen crecía con el tamaño. Esa receta la hizo muy rentable y también muy dependiente del coche grande.');
+  await say('Marge','Ahora entrégasela a un cliente de las afueras. Barrio nuevo, dos garajes, ni un autobús. Sin coche allí no se compra ni el pan.');
+  await go('Entrega el coche en las afueras',{x:3*B+50,z:6*B+24});
+  await panel('Un punto de inflexión','General Motors, 1908–1973',`<div class="nums"><div><strong>1908</strong>Durant funda GM y compra marcas a toda velocidad, hasta endeudarse</div><div><strong>1923</strong>Sloan toma el mando y ordena la empresa</div><div><strong>1954</strong>Cuota máxima: 54 % del mercado</div><div><strong>Años 60</strong>Ralph Nader denuncia la inseguridad de los coches</div></div>${open('giro',OPEN.giro[1])}<p></p>${more}`);
+},
+async()=>{ // 2. Octubre de 1973
+  start(HQ.x+8,HQ.z+4,Math.PI);const car=given('big',HQ.x-6,HQ.z-4,Math.PI/2,{fuel:3.4,paint:'#d9b65c'});
+  await news('Embargo de petróleo','Motor City Courier, octubre de 1973','<p>Los países árabes productores recortan el bombeo y cortan los envíos a Estados Unidos por su apoyo a Israel en la guerra del Yom Kipur. El barril costaba 2,90 dólares antes del embargo. Nadie sabe dónde parará.</p>');
+  await say('Dolores','Necesito cifras de primera mano. Ve a la terminal de crudo, al sur, junto al río. Y mira la aguja: a ese coche le queda para poco.');
+  await ride('Sube a la berlina dorada',car);
+  const f=fueled;await goal('Reposta antes de seguir: para junto a los surtidores y pulsa E',{x:STN[4].x,z:STN[4].z,check:()=>fueled>f,skip(){car.fuel+=10;fueled++;S.money-=4.2}});
+  radio('Radio Motor','El Gobierno pide bajar el termostato y conducir menos. En varios barrios ya se ven colas para llenar el depósito.');
+  await go('Llega a la terminal de crudo',front(5,0));
+  await quiz('barril','De 2,90 a 11,65 dólares','El barril casi se multiplicó por cuatro, pero la gasolina subió un 36 %, de 0,39 a 0,53 dólares. ¿Por qué tanta diferencia?',['El crudo es solo una parte del precio final, que además estaba controlado','El crudo dejó de usarse para gasolina, que además se importaba refinada','La demanda de gasolina cayó a cero, y además sobraban existencias','La gasolina se vendía a pérdidas, y además la pagaba el Gobierno'],'El surtidor también paga refino, transporte, venta e impuestos, y el Gobierno limitaba los precios. Cuando el precio no puede subir lo suficiente, el ajuste llega por otro lado: escasez y colas.',`<div class="bar"><span>Barril, antes</span><i style="width:25%"></i><span>2,90 $</span></div><div class="bar"><span>Barril, enero 1974</span><i class="r" style="width:100%"></i><span>11,65 $</span></div><div class="bar"><span>Galón, antes</span><i style="width:25%"></i><span>0,39 $</span></div><div class="bar"><span>Galón, después</span><i class="r" style="width:34%"></i><span>0,53 $</span></div><p class="src">Las dos parejas parten de la misma longitud para comparar cuánto crece cada precio. Fuentes: Federal Reserve History e History.com.</p>`);
+  await go('Vuelve a la sede con las cifras',HQ);
+  await say('Dolores','La gente no puede cambiar de coche ni mudarse más cerca del trabajo de un día para otro. A corto plazo, la demanda de gasolina es muy rígida. A largo plazo, ya veremos.');
+  await quiz('elas','Demanda a corto y a largo plazo','Si la demanda de gasolina es inelástica a corto plazo, ¿qué ocurre cuando cae la oferta y el precio puede moverse libremente?',['El precio sube mucho y la cantidad consumida baja poco','El precio sube poco y la cantidad consumida baja mucho','El precio baja mucho y la cantidad consumida sube poco','El precio no varía y la cantidad consumida baja a cero'],'Con el tiempo la demanda se vuelve más elástica: se compran coches que gastan menos, se comparte vehículo o se usa el transporte público. Ese ajuste lento es el que acabará golpeando a GM.');
+},
+async()=>{ // 3. Enero de 1974
+  start(HQ.x+8,HQ.z+4,Math.PI);const car=given('mid',HQ.x-6,HQ.z-4,Math.PI/2,{fuel:3.2,plate:'417',paint:'#4d7f8f'});
+  await news('Hoy repostan los impares','Motor City Courier, enero de 1974','<p>El barril ya cuesta 11,65 dólares. Se firma la ley que fija el límite nacional en 55 millas por hora. En varios estados se raciona según la última cifra de la matrícula: un día los pares y otro los impares.</p>');
+  await say('Dolores','Te quedan tres galones y la matrícula 417, impar. Busca dónde repostar. Los puntos rojos del radar son gasolineras; los carteles dicen quién puede comprar.');
+  await say('Dolores','No mires solo el precio. Tu tiempo también cuesta. Y ojo con pasar de 55: la policía está muy atenta.');
+  await ride('Sube a la berlina azul',car);
+  const f=fueled;await goal('Encuentra una gasolinera que te atienda y reposta',{check:()=>fueled>f,skip(){const s=STN[3];lastFuel={s,g:10,cost:5.5,time:1};S.money-=5.5;car.fuel=13;fueled++}});
+  const L=lastFuel,tot=L.cost+L.time,opt=[['Eight Mile',.53,90],['Jefferson',.55,15]];
+  await panel('Lo que cuesta una cola',`Has pagado ${eur(L.cost)} $ y has esperado por valor de ${eur(L.time)} $`,`<h3>Diez galones en cada gasolinera que te atendía</h3>${opt.map(([n,p,q])=>`<div class="bar"><span>${n}, ${eur(p)} $</span><i class="${n=='Jefferson'?'':'r'}" style="width:${(p*10+q/15)/11.5*100}%"></i><span>${eur(p*10+q/15)} $</span></div>`).join('')}<p>La más barata en el cartel era la más cara de verdad: hora y media de cola a unos 4 $ la hora suma 6 $. Tu coste total ha sido de ${eur(tot)} $.</p>
+   <h3>Por qué aparece la cola</h3><svg viewBox="0 0 520 250" role="img" aria-label="Oferta y demanda con precio máximo: la cantidad demandada supera a la ofrecida" style="width:100%;max-width:560px"><g fill="none" stroke-width="3"><path d="M50 15V215H505" stroke="#0b2527"/><path d="M110 25L420 205" stroke="#0c3a3d"/><path d="M130 205L330 25" stroke="#d94a2e"/><path d="M50 160H480" stroke="#0b2527" stroke-dasharray="7 6"/></g><path d="M180 160H342" stroke="#ffd23e" stroke-width="9"/><text x="426" y="204">Demanda</text><text x="338" y="34">Oferta tras el shock</text><text x="396" y="152">Precio máximo</text><text x="218" y="182">Escasez</text><text x="56" y="28">Precio</text><text x="440" y="236">Cantidad</text></svg>`+more);
+  await quiz('cola','Un precio que no puede subir','Si el Gobierno mantiene la gasolina por debajo del precio de equilibrio, ¿qué hace la cola?',['Raciona el producto con tiempo en lugar de con dinero','Elimina la escasez al atraer a nuevos vendedores','Reduce la demanda sin coste para los compradores','Traslada todo el coste a los países exportadores'],'La cola es otra forma de pagar. Pesa más a quien menos tiempo tiene, no genera ingresos para nadie y además quema gasolina con el motor en marcha. A cambio, el control suaviza la subida para quien tiene poca renta. Ese es el debate.');
+},
+async()=>{ // 4. Febrero de 1974
+  start(HQ.x+8,HQ.z+4,Math.PI);
+  await news('GM gana un 22 % menos','Motor City Courier, 1 de febrero de 1974',`<div class="nums"><div><strong>517 M$</strong>de beneficio en el cuarto trimestre de 1973; un año antes, 667 M$</div><div><strong>2.398 M$</strong>en todo 1973, un récord y un 10,9 % más</div><div><strong>6,7 %</strong>de margen sobre ventas, frente al 7,1 % de 1972</div></div>`+NYT);
+  await say('Dolores','Año récord y final desastroso. ¿Qué cifra anuncia lo que viene? Quiero cinco pruebas repartidas por la ciudad. Elige coche de la flota.');
+  const t=await panel('Elige coche','Tienes seis galones para empezar','<div class="opts">'+['big','mid','small'].map(k=>`<button data-close="${k}"><b>${CARS[k].n}</b>, ${CARS[k].lb}. ${CARS[k].mpg} millas por galón: ${6*CARS[k].mpg} millas de autonomía</button>`).join('')+'</div><p class="src">El consumo de los coches grandes sale de la práctica (8–12 millas por galón). El del pequeño es un valor de juego.</p>');
+  const car=given(t,HQ.x-6,HQ.z-4,Math.PI/2,{fuel:6});await ride('Sube al coche que has elegido',car);
+  await go('Prueba 1 de 5: el concesionario de Marge',front(5,4),{r:11});
+  await say('Marge','Mira el solar: berlinas hasta la acera, y yo pagando un 11 % de financiación. Quien entra pregunta por los pequeños. Quien no entra, espera a ver si habrá gasolina.');
+  await go('Prueba 2 de 5: la planta de montaje',front(6,3),{r:11});
+  await say('Walt','Cerrada. Han parado hasta 15 de las 22 plantas de montaje. Pasar una línea de coche grande a pequeño no se hace en una semana.');
+  radio('Radio Motor','El desempleo golpea a Detroit. Cada planta cerrada arrastra a proveedores, talleres y comercios.');
+  await go('Prueba 3 de 5: el local sindical',front(0,2),{r:11});
+  await say('Walt','65.000 despedidos y otros 57.000 suspendidos temporalmente. Y detrás hay 13.000 concesionarios y 45.000 proveedores. Esto no es solo GM.');
+  await go('Prueba 4 de 5: la terminal de crudo',front(5,0),{r:11});
+  await say('Dolores','Por radio me llega la lista de beneficios de 1973: Exxon, 2.440 millones, un 59,5 % más. Ha adelantado a GM. El mismo shock crea ganadores y perdedores.');
+  await go('Prueba 5 de 5: vuelve a la sede',HQ);
+  await panel('Tablero de pruebas','Clasifica cada factor: demanda, costes o rigidez de la oferta','<div id="ev"></div><div id="evf" aria-live="polite"></div>',(b,close)=>{
+    const K=['Demanda','Costes','Rigidez'],E=[['Los compradores dudan por la escasez de gasolina',0],['La mano de obra y los materiales se encarecen en todo el mundo',1],['Reconvertir una planta tarda más que cambiar de gustos',2],['Parte de los clientes prefiere coches más pequeños',0],['Los precios de 1974 solo cubren una parte de las subidas',1],['La inversión para 1974 se destinó sobre todo a modelos grandes',2]];let left=E.length,bad=0;
+    b.querySelector('#ev').innerHTML=E.map((e,i)=>`<div class="card"><b>${e[0]}</b><div class="row">${K.map((k,j)=>`<button class="soft" data-e="${i}" data-k="${j}">${k}</button>`).join('')}</div></div>`).join('');
+    b.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>{const e=E[x.dataset.e];if(+x.dataset.k!=e[1]){bad++;x.disabled=true;return}x.className='';x.parentNode.querySelectorAll('button').forEach(k=>k.disabled=true);x.style.opacity=1;
+      if(!--left){const p=Math.max(0,12-bad*2);if(!('pruebas'in S.q)){S.q.pruebas=p;S.pts+=p;save()}b.querySelector('#evf').innerHTML=`<div class="fb"><b>Caso montado (+${p} puntos).</b> La demanda cae y cambia de composición, los costes suben y la empresa no puede reaccionar deprisa. Las tres cosas a la vez explican el 22 % de caída.</div>${open('gm',OPEN.gm[1])}<p></p><button class="hot">Seguir</button>`;b.querySelectorAll('#evf [data-a]').forEach(bindAns);b.querySelector('#evf button').onclick=()=>close()}})});
+},
+async()=>{ // 5. Marzo de 1974
+  start(HQ.x+30,HQ.z-6,Math.PI/2);const car=given('small',HQ.x+36,HQ.z-4,Math.PI/2,{fuel:7,paint:'#ffb52e'});
+  await news('Se levanta el embargo','Motor City Courier, marzo de 1974','<p>Vuelve el crudo, pero no los precios de antes. Las ventas de coches de GM acumulan una caída del 35,7 % en lo que va de año, la peor desde la recesión de 1958.</p>'+NYT);
+  await say('Dolores','La dirección se reúne en la planta 14. Antes quieren oír a la calle. Pásate por Marge Motors en ese subcompacto y vuelve.');
+  await ride('Sube al subcompacto amarillo',car);await go('Pregunta a Marge qué piden los clientes',front(5,4),{r:11});
+  await say('Marge','Que el embargo haya acabado da igual: el susto se queda. Dicen que los pequeños serán pronto el 65 % del mercado. Dame pequeños que vender.');
+  await go('Lleva la respuesta a la sede',HQ);
+  await panel('Tu turno en la planta 14','Decide cuánta capacidad pasa a fabricar coches pequeños. Lo que conviertas estará listo en la ronda siguiente','<div id="sim"></div>',(b,close)=>{
+    const D=[40,50,65];let s=25,r=0,log=[],early=false,sum=0;const E=b.querySelector('#sim');
+    const bars=(cap,d)=>`<div class="bar"><span>Demanda de pequeños</span><i class="r" style="width:${d}%"></i><span>${d} %</span></div><div class="bar"><span>Tu capacidad</span><i style="width:${cap}%"></i><span>${cap} %</span></div>`;
+    const draw=()=>{if(r<3){E.innerHTML=`<h3>Ronda ${r+1} de 3</h3>${bars(s,D[r])}<label for="cv">Capacidad que conviertes ahora: <span id="cvt">0</span> puntos</label><input id="cv" type="range" min="0" max="15" value="0"><label for="po">Con los coches grandes que no se venden</label><select id="po"><option value="f">Seguir fabricando y acumular existencias</option><option value="a">Recortar la producción y despedir</option></select><p></p><button class="hot" id="ok">Decidir</button>${log.map(l=>`<p class="card">${l}</p>`).join('')}<p class="src">Modelo didáctico simplificado. Las cifras de demanda y resultado son de juego, salvo la previsión del 65 %, que sale de la práctica.</p>`;
+        const cv=E.querySelector('#cv');cv.oninput=()=>E.querySelector('#cvt').textContent=cv.value;
+        E.querySelector('#ok').onclick=()=>{const c=+cv.value,full=E.querySelector('#po').value=='f',gap=Math.max(0,D[r]-s),pr=Math.round(Math.min(s,D[r])*1+Math.min(100-s,100-D[r])*3-gap*(full?1.6:.4)-c*1.3);sum+=pr;log.unshift(`<b>Ronda ${r+1}:</b> resultado ${pr}. ${gap?gap+' de cada 100 coches son grandes sin comprador'+(full?', y se acumulan en los solares.':'; recortas plantilla para no fabricarlos.'):'Fabricas lo que te piden.'} ${c?'Inviertes en convertir '+c+' puntos.':'No conviertes nada.'}`);s=Math.min(65,s+c);r++;draw()}}
+      else{E.innerHTML=`<h3>Resultado acumulado: ${sum}</h3>${log.map(l=>`<p class="card">${l}</p>`).join('')}<p>Aunque conviertas al máximo en cada ronda, no llegas a cubrir la demanda. La propia GM lo admitía: sus instalaciones no cambian tan rápido como los gustos de los clientes.</p><div class="row"><button class="soft" id="ea">¿Y si hubieras empezado en 1970?</button></div><div id="eao"></div><h3>Lo que hizo GM</h3><div class="nums"><div><strong>15 de 22</strong>plantas de montaje llegaron a cerrar para bajar existencias y adaptarse</div><div><strong>122.000</strong>trabajadores despedidos o suspendidos temporalmente</div><div><strong>2.000 M$</strong>invertidos en coches pequeños desde 1970</div></div>${NYT}${more}`;
+        E.querySelector('#ea').onclick=()=>E.querySelector('#eao').innerHTML=bars(65,65)+'<p>Con cinco años de margen, a un ritmo de ocho puntos al año, habrías llegado a tiempo. Un directivo lo propuso dentro de GM hacia 1970 y el comité lo rechazó. Entonces los coches grandes daban más beneficio.</p>';E.querySelector('[data-close]').onclick=()=>close()}};draw()});
+  await quiz('mio','¿Por qué no lo vieron venir?','Peter Drucker y otros críticos dieron una explicación de fondo. ¿Cuál encaja mejor con la lectura?',['La rentabilidad del coche grande frenó la apuesta por el pequeño','La falta de capital impidió financiar cualquier modelo nuevo','La ley prohibía a GM fabricar coches de menos de 3.000 libras','La demanda de coches pequeños apareció de golpe en 1974'],'El incentivo estaba en el margen: un Cadillac podía venderse por 3.000 dólares más que un Chevelle con solo unos 300 dólares más de mano de obra. Drucker añade otra razón: GM temía problemas antimonopolio si su cuota crecía. Así dejó el segmento bajo a Volkswagen, Toyota y Datsun.');
+},
+async()=>{ // 6. 1979
+  await news('Otra vez las colas','Motor City Courier, verano de 1979','<p>La revolución iraní provoca el segundo shock del petróleo. La gasolina supera el dólar por galón y vuelven las colas. No queda una gota en las gasolineras de la ciudad.</p>');
+  for(;;){start(HQ.x+8,HQ.z+4,Math.PI);
+    const t=await panel('La prueba de los cuatro galones','Tres paradas, unas 70 millas de juego, sin repostar','<p>Tienes que llegar al local sindical, a la planta de carrocerías y a la biblioteca. Todos los coches salen con cuatro galones y medio. Correr gasta más.</p><div class="opts">'+['big','mid','small','imp'].map(k=>`<button data-close="${k}"><b>${CARS[k].n}</b>, ${CARS[k].mpg} millas por galón</button>`).join('')+'</div>');
+    const car=given(t,HQ.x-6,HQ.z-4,Math.PI/2,{fuel:4.5});enter(car);let ok=true;const F={r:11,fail:()=>car.fuel<=0};
+    for(const[l,p]of[['Parada 1 de 3: local sindical',front(0,2)],['Parada 2 de 3: planta de carrocerías',front(6,1)],['Parada 3 de 3: biblioteca',front(3,1)]]){if(await go(l,p,F)=='fail'){ok=false;break}}
+    if(ok)break;await panel('Depósito vacío',CARS[t].n+', '+CARS[t].mpg+' millas por galón',`<p>Te has quedado en el arcén. ${CARS[t].mpg<20?'Con ese consumo, cuatro galones y medio dan para unas '+Math.round(4.5*CARS[t].mpg)+' millas. Prueba con algo más pequeño.':'El coche podía llegar. Vigila la velocidad y evita los rodeos.'}</p><button class="hot" data-close="1">Volver a intentarlo</button>`)}
+  await say('Ane','Esto es lo que vieron miles de familias: el consumo ya no es un detalle, es la razón para comprar un coche u otro. En la biblioteca está el gráfico que lo resume.');
+  await chartPanel();
+  const c=svgChart();
+  await quiz('cuota','La cuota de GM','Según la figura 1, ¿qué le ocurrió a la cuota de GM justo después de 1974?',['Se recuperó hasta 1976 y cayó de verdad en los años ochenta','Se hundió hasta 1976 y se recuperó en los años ochenta','Se mantuvo fija hasta 1986 y no llegó a caer nunca','Se duplicó hasta 1980 y superó el récord de 1954'],'La crisis hundió las ventas y los beneficios de todos, pero la cuota de GM repuntó hasta casi el 47 % en 1976. La erosión clara llegó en los años ochenta: en 1986 rondaba el 38 %. Una crisis coyuntural puede destapar un problema estructural que tarda años en verse.',c);
+  await quiz('resto','El hueco','Entre 1978 y 1981 Ford y Chrysler pierden mucha cuota. ¿Quién ocupa ese espacio?',['El resto de fabricantes, con peso creciente de los importados','La propia GM, que alcanza entonces su récord histórico','Los fabricantes de autobuses, por el transporte público','Nadie, porque la cuota total del mercado se reduce'],'Si sumas las tres líneas y restas de 100, el resto pasa de alrededor del 15 % en 1978 a cerca del 27 % en 1981. Los fabricantes japoneses ofrecían justo lo que la segunda crisis volvía a premiar: bajo consumo.',c);
+},
+async()=>{ // 7. Hoy
+  start(HQ.x+8,HQ.z+4,Math.PI);const car=given('imp',HQ.x-6,HQ.z-4,Math.PI/2,{fuel:9,paint:'#7cc1c9'});
+  await say('Ane','Han pasado cincuenta años y me piden un informe. Cojo el coche, doy una última vuelta y lo cierro en la biblioteca.');
+  await ride('Sube al utilitario',car);radio('Ane','Si ves barriles rojos por la ciudad, acércate: cada uno guarda una consecuencia de la crisis. Hay diez.');
+  await go('Conduce hasta la biblioteca',front(3,1),{r:11});
+  await family();await report();
+}];
+
+/* ---------- Figura 1 (lectura aproximada del gráfico de la práctica) ---------- */
+const FIG={GM:[46,51,50,48.5,50,47.5,49,46,46,39,44.5,43,43.5,41.5,43.5,46.7,45,46,45,44.5,43,43.3,43,42,40.5,38.5],Ford:[29.5,27,26,26.7,27,27.5,24,26,26.5,28.5,25.7,27,26.5,27.5,25.5,24.7,26,26.3,24,20.5,20,20.4,21,22,21.5,21.4],Chrysler:[10.3,9.6,12,13.3,14.4,14.8,15.4,15.4,14.2,15,13.2,13.8,13.5,14.3,13,14.3,13,12.4,11,9.2,9.7,10,10,11.2,12,11.8]};
+FIG.Resto=FIG.GM.map((v,i)=>Math.round((100-v-FIG.Ford[i]-FIG.Chrysler[i])*10)/10);
+function svgChart(rest=true,y=null){const w=620,h=300,X=i=>44+i*(w-140)/25,Y=v=>h-34-v*(h-54)/55,co={GM:'#0c3a3d',Ford:'#d94a2e',Chrysler:'#8a6a00',Resto:'#a8577a'},ks=Object.keys(FIG).filter(k=>rest||k!='Resto');
+  const ly={GM:Y(38.5),Resto:Y(28.8),Ford:Y(20.8),Chrysler:Y(11.8)};
+  return`<div style="overflow-x:auto"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Cuota de mercado de GM, Ford, Chrysler y resto, 1961 a 1986" style="width:100%;min-width:440px;display:block">${[0,10,20,30,40,50].map(v=>`<path d="M44 ${Y(v)}H${X(25)}" stroke="#cfdcdc"/><text x="38" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}${[1973,1979].map(a=>`<path d="M${X(a-1961)} ${Y(55)}V${Y(0)}" stroke="#0b2527" stroke-dasharray="4 5"/><text x="${X(a-1961)+4}" y="${Y(55)+8}">${a}</text>`).join('')}${[1961,1966,1971,1976,1981,1986].map(a=>`<text x="${X(a-1961)}" y="${h-10}" text-anchor="middle">${a}</text>`).join('')}${ks.map(k=>`<path d="M${FIG[k].map((v,i)=>X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('L')}" fill="none" stroke="${co[k]}" stroke-width="3" ${k=='Resto'?'stroke-dasharray="7 4"':''}/><text x="${X(25)+8}" y="${ly[k]+4}" style="fill:${co[k]}">${k=='GM'?'GM':k}</text>`).join('')}${y!=null?`<path d="M${X(y)} ${Y(55)}V${Y(0)}" stroke="#d94a2e" stroke-width="2"/>`:''}</svg></div>`}
+const chartPanel=()=>panel('Tres gigantes, 1961–1986','Cuota de mercado en Estados Unidos, en porcentaje','<div id="ch"></div><label for="yr">Año: <span id="yt"></span></label><input id="yr" type="range" min="0" max="25" value="13"><p id="yv" aria-live="polite" style="min-height:3em"></p><p class="src">Valores leídos a ojo de la figura 1 (Goolsbee y Krueger, 2015), aproximados a un punto. «Resto» es la diferencia hasta 100: importados y otros fabricantes.</p>'+open('graf',OPEN.graf[1])+'<p></p>'+more,b=>{const r=b.querySelector('#yr'),d=()=>{const i=+r.value;b.querySelector('#ch').innerHTML=svgChart(true,i);b.querySelector('#yt').textContent=1961+i;const n={9:' La caída de GM coincide con su huelga de tres meses.',13:' Primer shock: caen las ventas de todo el sector.',18:' Segundo shock del petróleo.'}[i]||'';b.querySelector('#yv').textContent=Object.keys(FIG).map(k=>k+': '+eur(FIG[k][i],1)+' %').join('. ')+'.'+n};r.oninput=d;d()});
+
+/* ---------- Encuesta familiar, cuaderno e informe ---------- */
+const FAM=[['Tamaño del hogar',['1-2 miembros','3-4 miembros','5 o más miembros']],['Coches en la familia',['Ninguno','1','2','3 o más']],['Tamaño del coche principal',['Grande','Medio','Pequeño','No tenemos']],['Combustible principal',['Gasolina','Diésel','Híbrido','Eléctrico','No aplicable']],['Repostajes al mes (no eléctricos)',['Una vez o menos','2-3 veces','4-6 veces','Más de 6 veces','No aplicable']],['¿Eres consciente del impacto ambiental del combustible tradicional?',['Sí','No','No estoy seguro']],['¿Considerarías combustibles alternativos o un eléctrico?',['Sí','No','No estoy seguro']],['Factor que más pesaría en tu decisión',['Medio ambiente','Ahorro de costes','Mantenimiento','Incentivos públicos','Infraestructura de recarga','Seguridad','Valor de reventa','Otros']]];
+const famHtml=()=>FAM.map(([q,o],i)=>`<label for="f${i}">${q}</label><select id="f${i}" data-f="${i}"><option value="">Elige una opción</option>${o.map(v=>`<option ${S.fam[i]==v?'selected':''}>${v}</option>`).join('')}</select>`).join('');
+const bindFam=b=>b.querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{S.fam[e.dataset.f]=e.value;save()});
+const family=()=>panel('El garaje de tu familia','Ejercicio 1: la misma pregunta, medio siglo después',famHtml()+open('hoy',OPEN.hoy[1])+'<p></p>'+more,bindFam);
+const QN={sloan:'Estrategia de Sloan',barril:'Crudo y gasolina',elas:'Elasticidad',cola:'Colas y precio máximo',pruebas:'Tablero de pruebas',mio:'Incentivos de GM',cuota:'Cuota de GM',resto:'Importados'}, TOT=82;
+function text(){return`DEPÓSITO VACÍO: DETROIT 1973. Informe\nNombre o grupo: ${S.name||'(sin indicar)'}\nPuntuación: ${S.pts} de ${TOT}\nBarriles encontrados: ${S.bar.length} de 10\nSaldo final: ${eur(S.money)} $\n\n${Object.entries(QN).map(([k,n])=>n+': '+(k in S.q?S.q[k]+' puntos':'pendiente')).join('\n')}\n\nEJERCICIO 1\n${FAM.map((f,i)=>f[0]+': '+(S.fam[i]||'sin responder')).join('\n')}\n\n${Object.entries(OPEN).map(([k,[e,q]])=>e.toUpperCase()+'\n'+q+'\n'+(S.ans[k]||'(sin responder)')).join('\n\n')}`}
+const nbHtml=()=>`<label for="nm">Nombre o grupo</label><input id="nm" type="text" value="${esc(S.name)}">${Object.entries(OPEN).map(([k,[e,q]])=>open(k,e+'. '+q)).join('')}<h3>Ejercicio 1. Tu familia y el coche</h3>${famHtml()}<h3>Barriles encontrados: ${S.bar.length} de 10</h3>${S.bar.map(i=>`<p class="card"><b>${BAR[i][2]}.</b> ${BAR[i][3]} <span class="src">${BAR[i][4]}</span></p>`).join('')||'<p>Busca barriles rojos en plazas, muelles y aparcamientos. Aparecen en el radar cuando estás cerca.</p>'}<p></p><div class="row"><button class="hot" id="cp">Copiar informe</button><button class="soft" data-close="1">Cerrar</button><span id="cpo" role="status"></span></div><p class="src">Todo se guarda solo en este navegador. Copia el informe para entregarlo.</p><textarea id="raw" hidden readonly aria-label="Texto del informe"></textarea>`;
+const bindNb=b=>{bindFam(b);b.querySelector('#nm').oninput=e=>{S.name=e.target.value;save()};b.querySelector('#cp').onclick=async()=>{const o=b.querySelector('#cpo');try{await navigator.clipboard.writeText(text());o.textContent='Copiado. Pégalo en un documento o en eGela.'}catch(e){const r=b.querySelector('#raw');r.hidden=false;r.value=text();r.select();o.textContent='Copia el texto del recuadro.'}}};
+const notebook=()=>panel('Cuaderno',S.pts+' de '+TOT+' puntos',nbHtml(),bindNb);
+const report=()=>panel('Informe final',`${S.pts} de ${TOT} puntos y ${S.bar.length} de 10 barriles`,`<h3>La cadena de la crisis</h3><div class="nums"><div><strong>Shock</strong>El barril casi se multiplica por cuatro</div><div><strong>Estanflación</strong>Suben los precios y el paro a la vez</div><div><strong>Demanda</strong>El cliente busca bajo consumo</div><div><strong>Empresa</strong>GM reacciona tarde y pierde terreno frente a los importados</div></div>`+nbHtml(),bindNb);
+
+/* ---------- Partida ---------- */
+let camSnap=true;
+async function play(n){run++;const r=run;objective=null;talkRes=null;$('talk').hidden=true;$('modal').hidden=true;panels=0;$('title').hidden=true;$('hud').hidden=false;playing=true;paused=false;$('radio').hidden=true;
+  for(;n<M.length;n++){P.x=HQ.x;P.z=HQ.z;setEra(n);await M[n]();if(r!=run)return;if(n<M.length-1){S.max=Math.max(S.max,n+1);S.ch=n+1;save();toast('Misión completada',ERA[n].n);await new Promise(q=>setTimeout(q,2300));if(r!=run)return}}
+  $('objT').textContent='Paseo libre';$('objL').textContent='Busca los barriles que te falten';}
+const caps=()=>$('caps').innerHTML=ERA.map((e,i)=>`<button data-n="${i}"><b>${i+1}. ${e.n}</b>${e.d}</button>`).join('');
+function toTitle(){run++;playing=false;paused=true;objective=null;$('hud').hidden=true;$('talk').hidden=true;$('modal').hidden=true;panels=0;$('title').hidden=false;$('go').textContent=S.max?'Continuar: '+ERA[S.ch].n:'Empezar';if(P.car)leave()}
+const pause=()=>{if(!playing||panels||talkRes)return;panel('Pausa','',`<div class="row"><button class="hot" data-close="1">Volver al juego</button>${objective?'<button class="soft" data-close="s">Saltar este trayecto</button>':''}<button class="soft" data-close="r">Reiniciar misión</button><button class="soft" data-close="m">${mus?'Quitar':'Poner'} música</button><button class="soft" data-close="t">Menú principal</button></div><h3>Mandos</h3><p>Flechas o WASD: moverse. F: subir o bajar del coche. E: repostar o pedir ayuda. Espacio: freno de mano. C: cuaderno. Escape: pausa.</p><p>El tamaño de la ciudad está comprimido: cada 20 metros cuentan como una milla de gasolina.</p>`).then(v=>{if(v=='s'&&objective)objective.skip?.();if(v=='r')play(S.ch);if(v=='m')mus=!mus;if(v=='t')toTitle()})};
+$('go').onclick=()=>{audio();play(S.ch)};
+$('capBtn').onclick=()=>{caps();$('caps').hidden=!$('caps').hidden};
+$('caps').onclick=e=>{const b=e.target.closest('button');if(b){audio();play(+b.dataset.n)}};
+$('cuadBtn').onclick=()=>notebook();$('mCuad').onclick=()=>{if(!panels&&!talkRes)notebook()};$('mPause').onclick=pause;
+
+/* ---------- Mandos ---------- */
+const key={},pad={x:0,y:0,s:0};
+const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'s'};
+addEventListener('keydown',e=>{if(/TEXTAREA|INPUT|SELECT/.test(e.target.tagName))return;if(!playing)return;
+  if(talkRes){if((e.code=='KeyE'||e.code=='KeyF')&&!e.repeat)talkRes();return}
+  if(panels)return;if(KM[e.code]){key[KM[e.code]]=1;e.preventDefault()}if(e.repeat)return;
+  if(e.code=='KeyF')useCar();if(e.code=='KeyE')act();if(e.code=='KeyC')notebook();if(e.code=='Escape'||e.code=='KeyP')pause()});
+addEventListener('keyup',e=>{if(KM[e.code])key[KM[e.code]]=0});addEventListener('blur',()=>{for(const k in key)key[k]=0});
+$('view').onpointerdown=()=>document.activeElement?.blur();
+const near=()=>{let b=null,m=4.2;for(const c of cars)if(c.kind=='parked'){const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<m){m=d;b=c}}return b};
+const atPump=()=>P.car&&Math.abs(P.car.v)<2.5?STN.find(s=>Math.abs(s.x-P.x)<20&&P.z>s.j*B+14&&P.z<s.j*B+62):null;
+function useCar(){if(paused)return;if(P.car){if(Math.abs(P.car.v)<4)leave()}else{const c=near();if(c)enter(c)}}
+function act(){if(paused||!P.car)return;const s=atPump();if(s){for(const k in key)key[k]=0;pump(s);return}if(P.car.fuel<=0&&!objective?.fail){P.car.fuel=2;S.money-=5;save();hudInfo();toast('Bidón de 2 galones','5 $: la urgencia se paga cara')}}
+if(matchMedia('(pointer:coarse)').matches){$('touch').hidden=false;document.body.classList.add('t')}
+{const s=$('stick'),k=s.firstElementChild,mv=e=>{const r=s.getBoundingClientRect(),x=clamp((e.clientX-r.left-64)/50,-1,1),y=clamp((e.clientY-r.top-64)/50,-1,1);pad.x=x;pad.y=y;k.style.transform=`translate(${x*36}px,${y*36}px)`},up=()=>{pad.x=pad.y=0;k.style.transform=''};
+ s.onpointerdown=e=>{s.setPointerCapture(e.pointerId);mv(e)};s.onpointermove=e=>{if(s.hasPointerCapture(e.pointerId))mv(e)};s.onpointerup=s.onpointercancel=up}
+$('tF').onclick=useCar;$('tE').onclick=act;$('tS').onpointerdown=()=>pad.s=1;$('tS').onpointerup=$('tS').onpointercancel=$('tS').onpointerleave=()=>pad.s=0;
+
+/* ---------- Bucle ---------- */
+function update(dt){const thr=clamp((key.u||0)-(key.d||0)-(Math.abs(pad.y)>.2?pad.y:0),-1,1),st=clamp((key.l||0)-(key.r||0)-(Math.abs(pad.x)>.15?pad.x:0),-1,1);
+  if(P.car){const c=P.car,ox=c.x,oz=c.z;drive(c,dt,c.fuel>0?thr:Math.min(0,thr),st,key.s||pad.s);const mph=Math.abs(c.v)*2.237;c.fuel=Math.max(0,c.fuel-Math.min(3,Math.hypot(c.x-ox,c.z-oz))*.05/c.mpg*(1+Math.max(0,mph-55)/55));P.x=c.x;P.z=c.z;P.a=c.a}
+  else{P.a+=st*2.8*dt;P.v+=((thr>0?6.2:thr<0?-2.5:0)-P.v)*Math.min(1,dt*9);P.x=clamp(P.x+Math.sin(P.a)*P.v*dt,-9,W+9);P.z=clamp(P.z+Math.cos(P.a)*P.v*dt,-13,W+9);const h=hit(P.x,P.z,.5);if(h){P.x+=h[0];P.z+=h[1]}
+    P.t+=Math.abs(P.v)*dt*2.2;P.mesh.position.set(P.x,.06,P.z);P.mesh.rotation.y=P.a;legs(P.mesh,P.t,Math.abs(P.v))}
+  for(const c of cars)if(c.kind=='traffic')ai(c,dt);
+  police(dt);people(dt);
+  for(const b of barrels)if(b.m.visible){b.m.rotation.y+=dt*1.5;if(Math.hypot(b.x-P.x,b.z-P.z)<4){b.m.visible=false;S.bar.push(b.i);save();const q=BAR[b.i];for(const k in key)key[k]=0;panel(q[2],'Barril '+S.bar.length+' de 10',`<p>${q[3]}</p><p class="src">Fuente: ${q[4]}</p>${more}`);break}}
+  const o=objective;if(o&&!panels){if(o.fail?.()&&Math.abs(P.car?.v||0)<1.5)o.res('fail');else if(o.check())o.res('ok')}}
+function people(dt){for(const p of peds){const per=304,s=((p.s%per)+per)%per,e=76,k=Math.floor(s/e),q=s-k*e,b=12;let x,z,a;
+    if(k==0){x=b+q;z=b;a=Math.PI/2}else if(k==1){x=b+e;z=b+q;a=0}else if(k==2){x=b+e-q;z=b+e;a=-Math.PI/2}else{x=b;z=b+e-q;a=Math.PI}
+    x+=p.i*B;z+=p.j*B;const d=Math.hypot(x-P.x,z-P.z);if(d>170){p.i=clamp(Math.floor(P.x/B)+Math.floor(rnd(-1,2)),0,N-1);p.j=clamp(Math.floor(P.z/B)+Math.floor(rnd(-1,2)),0,N-1)}
+    const danger=P.car&&d<8&&Math.abs(P.car.v)>4;p.o+=((danger?1:0)-p.o)*Math.min(1,dt*10);if(p.o>.02){const l=d||1;x+=(x-P.x)/l*p.o*4;z+=(z-P.z)/l*p.o*4}
+    const v=danger?4:1.4;p.s+=dt*v;p.t+=dt*v*2.4;p.m.position.set(x,.06+p.o*.5,z);p.m.rotation.y=a;legs(p.m,p.t,v)}}
+const cp=T&&new T.Vector3(),ct=T&&new T.Vector3();
+function camera(dt,now){if(!playing){const t=now*.00005;cam.position.set(HQ.x+16+Math.sin(t)*3,2.6,HQ.z-34);cam.lookAt(HQ.x+4,8.5,HQ.z+20);return}
+  const c=P.car,sp=c?Math.abs(c.v):0,back=c?9.5+sp*.09:6,up=c?3.9:3,fx=Math.sin(P.a),fz=Math.cos(P.a);let k=1;for(;k>.35;k-=.1)if(!hit(P.x-fx*back*k,P.z-fz*back*k,.6))break;
+  cp.set(P.x-fx*back*k,up+(1-k)*2.5,P.z-fz*back*k);const q=camSnap?1:1-Math.exp(-dt*5);camSnap=false;cam.position.lerp(cp,q);ct.set(P.x+fx*5,1.6,P.z+fz*5);cam.lookAt(ct);const f=62+sp*.35;if(Math.abs(cam.fov-f)>.2){cam.fov+=(f-cam.fov)*.1;cam.updateProjectionMatrix()}}
+const rg=$('radar').getContext('2d');
+function hud(){const c=P.car,mph=c?Math.round(Math.abs(c.v)*2.237):0;$('dash').hidden=!c;if(c){$('mph').innerHTML=mph+' <i>millas/h</i>';$('mph').style.color=ERA[S.ch].lim&&mph>55?'#ff9b86':'#fff';const t=$('tank').firstElementChild,f=c.fuel/c.tank;t.style.width=f*100+'%';t.style.background=f<.18?'#ff6b4f':'#ffd23e';$('carI').textContent=`${eur(c.fuel,1)} galones, ${Math.round(c.fuel*c.mpg)} millas. ${c.n}, matrícula ${c.plate}`}
+  $('stars').textContent=wanted?'★'.repeat(Math.ceil(wanted))+' Policía':ERA[S.ch].lim?'Límite: 55':'';$('money').textContent=eur(S.money)+' $';
+  let h='';if(!paused){const p=atPump();if(p)h='E: repostar aquí';else if(c&&c.fuel<=0&&!objective?.fail)h='Sin gasolina. E: pedir un bidón (5 $)';else if(!c&&near())h='F: subir al coche'}$('hint').hidden=!h;$('hint').textContent=h;
+  const g=rg,s=2.1,X=(x,z)=>{const dx=x-P.x,dz=z-P.z;return[(-dx*Math.cos(P.a)+dz*Math.sin(P.a))*s,-(dx*Math.sin(P.a)+dz*Math.cos(P.a))*s]};
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#3f8f9c';g.fillRect(0,0,336,336);g.save();g.translate(168,168);g.rotate(P.a);g.scale(s/2,s/2);g.drawImage(mapCv,-(W-P.x)*2,-(W-P.z)*2);g.restore();g.translate(168,168);
+  const dot=(x,z,co,r,cl)=>{let[a,b]=X(x,z);const l=Math.hypot(a,b);if(l>146){if(!cl)return;a*=146/l;b*=146/l}g.beginPath();g.arc(a,b,r,0,7);g.fillStyle=co;g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke()};
+  STN.forEach(q=>dot(q.x,q.z,'#e0402a',9));for(const b of barrels)if(b.m.visible)dot(b.x,b.z,'#a8577a',6);if(cop)dot(cop.x,cop.z,'#2f6de0',9,1);if(objective?.x!=null)dot(objective.x,objective.z,'#ffd23e',13,1);
+  g.beginPath();g.moveTo(0,-14);g.lineTo(10,11);g.lineTo(0,5);g.lineTo(-10,11);g.closePath();g.fillStyle='#0b2527';g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
+  const o=objective;beam.visible=o?.x!=null;if(beam.visible){beam.position.set(o.x,0,o.z);const sc=(o.r||8)/8;beam.scale.set(sc,1,sc);$('objL').textContent=o.label+' ('+Math.round(Math.hypot(o.x-P.x,o.z-P.z)/20)+' millas)'}}
+let last=0,slow=0,low=false,hudT=0;
+function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=now;const dt=Math.min(.05,raw);
+  if(!document.hidden&&raw<.5){slow=slow*.97+raw*.03;if(slow>.038&&!low&&now>6000){low=true;ren.setPixelRatio(.75);ren.shadowMap.enabled=false;sun.castShadow=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}}
+  if(playing&&!paused){update(dt/2);if(!paused)update(dt/2)}else if(!playing){for(const c of cars)if(c.kind=='traffic')ai(c,dt)}
+  if(radioT>0&&!paused&&(radioT-=dt)<=0)$('radio').hidden=true;if(bigT>0&&(bigT-=dt)<=0)$('big').hidden=true;
+  camera(dt,now);sky.position.set(cam.position.x,0,cam.position.z);sun.position.set(P.x+70,85,P.z-60);sun.target.position.set(P.x,0,P.z);
+  if(snow.visible){const a=snow.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*5;if(y<0)y+=26;a.setY(i,y)}a.needsUpdate=true;snow.position.set(cam.position.x,0,cam.position.z)}
+  if(playing&&(hudT-=raw)<0){hudT=.05;hud()}sound();ren.render(scene,cam)}
+
+function boot(d){if(d&&d.S)Object.assign(S,d.S);
+  if(!T){$('go').textContent='No se ha podido cargar el motor 3D';return}
+  try{ren=new T.WebGLRenderer({canvas:$('view'),antialias:true})}catch(e){$('go').textContent='Este navegador no permite gráficos 3D';return}
+  scene=new T.Scene();scene.fog=new T.Fog('#ffb38a',90,430);cam=new T.PerspectiveCamera(62,1,.3,1100);ren.setPixelRatio(Math.min(devicePixelRatio||1,1.5));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+  hemi=new T.HemisphereLight('#ffe9dc','#7a6a72',.62);scene.add(hemi);sun=new T.DirectionalLight('#ffd2a0',.95);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const q=sun.shadow.camera;q.left=q.bottom=-75;q.right=q.top=75;q.far=260;sun.shadow.bias=-.0008;sun.shadow.normalBias=.06;scene.add(sun,sun.target);
+  sky=new T.Mesh(new T.SphereGeometry(900,24,16),new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,fog:false,depthWrite:false}));scene.add(sky);
+  const sp=[];for(let i=0;i<900;i++)sp.push(rnd(-35,35),rnd(0,26),rnd(-35,35));const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));snow=new T.Points(sg,new T.PointsMaterial({color:'#fff',size:.16}));snow.frustumCulled=false;scene.add(snow);
+  beam=new T.Group();const bm=(r,h,o)=>{const m=new T.Mesh(new T.CylinderGeometry(r,r,h,28,1,true),new T.MeshBasicMaterial({color:'#ffd23e',transparent:true,opacity:o,side:T.DoubleSide,depthWrite:false}));m.position.y=h/2;beam.add(m)};bm(8,1.6,.5);bm(1.1,70,.4);beam.visible=false;scene.add(beam);
+  buildWorld();
+  P.mesh=person('#ff6b4f','#27496b','#3a2230','#f0b999');
+  for(let k=0;k<16;k++)peds.push({i:Math.floor(rnd(2,5)),j:Math.floor(rnd(2,5)),s:rnd(0,304),t:rnd(0,6),o:0,m:person(['#d9b65c','#4d7f8f','#a8577a','#e8dcc0','#2f5d50'][k%5],['#3b4a78','#6b4a2f','#7a1f2b'][k%3],['#1f1a1a','#6b4a2f','#c9a24a','#9a9a94'][k%4],['#f0b999','#8a5a3c','#c98a66','#6b4330'][k%4])});
+  const bg=new Mesher();bg.cyl(0,0,0,.62,.62,1.6,'#d8342a',14);for(const y of[.45,1.05])bg.cyl(0,y,0,.67,.67,.1,'#fff',14);const bge=bg.geo();
+  BAR.forEach((b,i)=>{const m=new T.Mesh(bge,matV);m.position.set(b[0],.1,b[1]);m.scale.setScalar(1.35);m.visible=!S.bar.includes(i);m.castShadow=true;scene.add(m);barrels.push({x:b[0],z:b[1],m,i})});
+  for(let k=0;k<16;k++){const i=k%7,j=(k*3+1)%7,v=k%2;mkCar(['big','mid','small','big'][k%4],v?i*B+8.2:i*B+38,v?j*B+45:j*B+91.8,v?0:Math.PI/2)}
+  mkCar('big',HQ.x+9,HQ.z-23,-.95,{paint:'#7a1f2b'});mkCar('imp',HQ.x-5.5,HQ.z-20,-1.9,{paint:'#ffb52e'.replace('b52e','d23e')});
+  const size=()=>{const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
+  const k=S.ch;setEra(0);S.ch=k;$('go').disabled=false;toTitle();$('go').textContent=S.max?'Continuar: '+ERA[S.ch].n:'Empezar';
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
